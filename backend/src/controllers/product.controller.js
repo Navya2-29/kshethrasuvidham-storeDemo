@@ -245,6 +245,61 @@ exports.getProductsReport = async (req, res) => {
   }
 };
 
+// Check if a product has any transaction records preventing hard deletion
+async function isProductReferenced(connOrDb, productId) {
+  const tables = [
+    'sales_items',
+    'purchase_items',
+    'direct_entry',
+    'opening_stock',
+    'order_items',
+    'stock_transfer',
+    'damage_records',
+    'stock_ledger'
+  ];
+  for (const table of tables) {
+    try {
+      const [[{ count }]] = await connOrDb.query(
+        `SELECT COUNT(*) as count FROM ${table} WHERE product_id = ?`,
+        [productId]
+      );
+      if (count > 0) return true;
+    } catch (e) {
+      // Table might not exist or be empty
+    }
+  }
+
+  try {
+    const [[stockRow]] = await connOrDb.query(
+      `SELECT COALESCE(SUM(qty + free_qty + damaged_qty), 0) as total_qty FROM stock WHERE product_id = ?`,
+      [productId]
+    );
+    if (stockRow && stockRow.total_qty > 0) return true;
+  } catch (e) {}
+
+  return false;
+}
+
+// Free up unique constraints held by an inactive product
+async function freeInactiveProduct(connOrDb, productId) {
+  const referenced = await isProductReferenced(connOrDb, productId);
+  if (!referenced) {
+    await connOrDb.query("DELETE FROM product_authors WHERE product_id = ?", [productId]);
+    await connOrDb.query("DELETE FROM product_publishers WHERE product_id = ?", [productId]);
+    await connOrDb.query("DELETE FROM stock WHERE product_id = ?", [productId]);
+    await connOrDb.query("DELETE FROM products WHERE id = ?", [productId]);
+  } else {
+    await connOrDb.query(
+      `UPDATE products 
+       SET product_code = CONCAT(product_code, '_del_', id),
+           product_name = CONCAT(product_name, ' (deleted-', id, ')'),
+           product_nameml = CONCAT(product_nameml, ' (deleted-', id, ')')
+       WHERE id = ?`,
+      [productId]
+    );
+  }
+}
+
 // CREATE product
 exports.createProduct = async (req, res) => {
   try {
@@ -262,6 +317,34 @@ exports.createProduct = async (req, res) => {
 
     try {
       await conn.beginTransaction();
+
+      // Check for active duplicates
+      const [activeCode] = await conn.query(
+        "SELECT id FROM products WHERE product_code = ? AND is_active = 1",
+        [product_code]
+      );
+      if (activeCode.length > 0) {
+        await conn.rollback();
+        return res.status(400).json({ message: "Product code already exists" });
+      }
+
+      const [activeName] = await conn.query(
+        "SELECT id FROM products WHERE product_name = ? AND is_active = 1",
+        [values.product_name]
+      );
+      if (activeName.length > 0) {
+        await conn.rollback();
+        return res.status(400).json({ message: "Product name already exists" });
+      }
+
+      // If an inactive product holds this code or name, free it up
+      const [inactiveRows] = await conn.query(
+        "SELECT id FROM products WHERE (product_code = ? OR product_name = ?) AND is_active = 0",
+        [product_code, values.product_name]
+      );
+      for (const row of inactiveRows) {
+        await freeInactiveProduct(conn, row.id);
+      }
 
       const primaryAuthorId = values.author_ids[0] || null;
       const primaryPublisherId = values.publisher_ids[0] || null;
@@ -430,24 +513,52 @@ exports.updateProduct = async (req, res) => {
   }
 };
 
-// DELETE product (soft delete)
+// DELETE product
 exports.deleteProduct = async (req, res) => {
+  const conn = await db.getConnection();
   try {
     const { id } = req.params;
+    await conn.beginTransaction();
 
-    const [result] = await db.query(
-      "UPDATE products SET is_active = 0 WHERE id=? AND is_active=1",
+    const [[product]] = await conn.query(
+      "SELECT id, product_code, product_name FROM products WHERE id = ? AND is_active = 1",
       [id]
     );
 
-    if (result.affectedRows === 0) {
+    if (!product) {
+      await conn.rollback();
       return res.status(404).json({ message: "Product not found" });
     }
 
+    const referenced = await isProductReferenced(conn, id);
+
+    if (!referenced) {
+      // Hard delete if never used in transactions
+      await conn.query("DELETE FROM product_authors WHERE product_id = ?", [id]);
+      await conn.query("DELETE FROM product_publishers WHERE product_id = ?", [id]);
+      await conn.query("DELETE FROM stock WHERE product_id = ?", [id]);
+      await conn.query("DELETE FROM products WHERE id = ?", [id]);
+    } else {
+      // Soft delete & suffix unique fields so the product code can be reused
+      await conn.query(
+        `UPDATE products 
+         SET is_active = 0,
+             product_code = CONCAT(product_code, '_del_', id),
+             product_name = CONCAT(product_name, ' (deleted-', id, ')'),
+             product_nameml = CONCAT(product_nameml, ' (deleted-', id, ')')
+         WHERE id = ?`,
+        [id]
+      );
+    }
+
+    await conn.commit();
     res.json({ message: "Product deleted successfully" });
   } catch (err) {
-    console.error(err);
+    await conn.rollback();
+    console.error("DELETE PRODUCT ERROR:", err);
     res.status(500).json({ message: "Server error" });
+  } finally {
+    conn.release();
   }
 };
 
