@@ -95,6 +95,7 @@ exports.getAllUsers = async (loggedUser) => {
    SELECT
       u.id,
       u.username,
+      u.password,
       u.email,
       u.mobile_number,
       u.is_active,
@@ -124,6 +125,7 @@ exports.getUserById = async (
     SELECT
       u.id,
       u.username,
+      u.password,
       u.email,
       u.mobile_number,
       u.role_id,
@@ -219,9 +221,6 @@ exports.createUser = async (
     await freeInactiveUser(db, row.id);
   }
 
-  const passwordHash =
-    await hashPassword(data.password);
-
   await db.query(`
     INSERT INTO users
     (
@@ -235,7 +234,7 @@ exports.createUser = async (
     VALUES (?,?,?,?,?,?)
   `, [
     username,
-    passwordHash,
+    data.password,
     email,
     mobile,
     data.role_id,
@@ -323,9 +322,14 @@ exports.updateUser = async (loggedUser, userId, data) => {
   ];
 
   if (data.password && data.password.trim()) {
-    const hashedPassword = await hashPassword(data.password);
+    const isSuperOrAdmin = loggedUser.role === 'SUPER_ADMIN' || loggedUser.role === 'ADMIN';
+    if (!isSuperOrAdmin) {
+      const err = new Error("Only Admin and Super Admin can change passwords");
+      err.statusCode = 403;
+      throw err;
+    }
     fields.push("password = ?");
-    values.push(hashedPassword);
+    values.push(data.password.trim());
   }
 
   values.push(userId);
@@ -421,26 +425,16 @@ exports.changePassword = async (
 
   // ----------------------------
   // PERMISSION CHECK
-  // Self password change OR role permission
+  // Only Admin and Super Admin can change passwords
   // ----------------------------
-  const isSelf =
-    Number(loggedUser.id) === Number(userId);
+  const isSuperOrAdmin =
+    loggedUser.role === 'SUPER_ADMIN' || loggedUser.role === 'ADMIN';
 
-  const allowed =
-    canManage(
-      loggedUser.role,
-      targetUser.role_name
-    );
-
-  if (!isSelf && !allowed) {
-    throw new Error("No permission");
+  if (!isSuperOrAdmin) {
+    const err = new Error("Only Admin and Super Admin can change passwords");
+    err.statusCode = 403;
+    throw err;
   }
-
-  // ----------------------------
-  // HASH PASSWORD
-  // ----------------------------
-  const passwordHash =
-    await hashPassword(password);
 
   // ----------------------------
   // UPDATE
@@ -453,7 +447,7 @@ exports.changePassword = async (
       updated_at = NOW()
     WHERE id = ?
   `, [
-    passwordHash,
+    password.trim(),
     loggedUser.id,
     userId
   ]);
