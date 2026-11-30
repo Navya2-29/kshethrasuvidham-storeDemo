@@ -4,9 +4,11 @@ const { getSoleDepartmentId } = require("../utils/stockSync.util");
 // Ensure is_price_editable column exists in products table
 (async () => {
   try {
-    const [cols] = await db.query("SHOW COLUMNS FROM products LIKE 'is_price_editable'");
+    const [cols] = await db.query(
+      `SELECT COLUMN_NAME AS [Field] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'products' AND COLUMN_NAME = 'is_price_editable'`
+    );
     if (!cols || cols.length === 0) {
-      await db.query("ALTER TABLE products ADD COLUMN is_price_editable TINYINT(1) NOT NULL DEFAULT 0");
+      await db.query(`ALTER TABLE [products] ADD [is_price_editable] BIT NOT NULL DEFAULT 0`);
       console.log("Added column is_price_editable to products table");
     }
   } catch (err) {

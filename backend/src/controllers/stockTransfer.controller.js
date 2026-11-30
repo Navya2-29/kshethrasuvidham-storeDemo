@@ -211,21 +211,22 @@ exports.transferStock = async (req, res) => {
     // =============================
     // 🔹 3. UPDATE / INSERT DEPARTMENT STOCK
     // =============================
-    await conn.query(
-      `INSERT INTO stock (
-        product_id,
-        location_type,
-        location_id,
-        qty,
-        free_qty,
-        damaged_qty
-      )
-      VALUES (?, 'DEPARTMENT', ?, ?, ?, 0)
-      ON DUPLICATE KEY UPDATE
-        qty = qty + VALUES(qty),
-        free_qty = free_qty + VALUES(free_qty)`,
-      [productId, departmentId, quantity, freeQuantity]
+    const [deptStock] = await conn.query(
+      `SELECT id FROM stock WHERE product_id = ? AND location_type = 'DEPARTMENT' AND location_id = ?`,
+      [productId, departmentId]
     );
+    if (deptStock.length > 0) {
+      await conn.query(
+        `UPDATE stock SET qty = qty + ?, free_qty = free_qty + ? WHERE id = ?`,
+        [quantity, freeQuantity, deptStock[0].id]
+      );
+    } else {
+      await conn.query(
+        `INSERT INTO stock (product_id, location_type, location_id, qty, free_qty, damaged_qty)
+         VALUES (?, 'DEPARTMENT', ?, ?, ?, 0)`,
+        [productId, departmentId, quantity, freeQuantity]
+      );
+    }
 
     // =============================
     // 🔹 4. INSERT TRANSFER RECORD

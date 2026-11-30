@@ -129,12 +129,11 @@ exports.createOpening = async (req, res) => {
 
     // prevent duplicate opening
     const [exists] = await conn.query(`
-      SELECT id
+      SELECT TOP 1 id
       FROM opening_stock
       WHERE product_id = ?
         AND financial_year = ?
         AND is_deleted = 0
-      LIMIT 1
     `, [product_id, fy]);
 
     if (exists.length > 0) {
@@ -171,17 +170,18 @@ exports.createOpening = async (req, res) => {
     ]);
 
     // increase MAIN_STORE stock
-    await conn.query(`
-      INSERT INTO stock (
-        product_id,
-        location_type,
-        location_id,
-        qty
-      )
-      VALUES (?, 'MAIN_STORE', 0, ?)
-      ON DUPLICATE KEY UPDATE
-      qty = qty + VALUES(qty)
-    `, [product_id, qty]);
+    const [existingStock] = await conn.query(
+      `SELECT id FROM stock WHERE product_id = ? AND location_type = 'MAIN_STORE' AND location_id = 0`,
+      [product_id]
+    );
+    if (existingStock.length > 0) {
+      await conn.query(`UPDATE stock SET qty = qty + ? WHERE id = ?`, [qty, existingStock[0].id]);
+    } else {
+      await conn.query(
+        `INSERT INTO stock (product_id, location_type, location_id, qty) VALUES (?, 'MAIN_STORE', 0, ?)`,
+        [product_id, qty]
+      );
+    }
 
     await mirrorToSoleDepartment(conn, product_id, qty);
 
@@ -228,11 +228,10 @@ exports.updateOpening = async (req, res) => {
 
     // get old row
     const [rows] = await conn.query(`
-      SELECT *
+      SELECT TOP 1 *
       FROM opening_stock
       WHERE id = ?
         AND is_deleted = 0
-      LIMIT 1
     `, [id]);
 
     if (rows.length === 0) {
@@ -332,11 +331,10 @@ exports.deleteOpening = async (req, res) => {
 
     // get row
     const [rows] = await conn.query(`
-      SELECT *
+      SELECT TOP 1 *
       FROM opening_stock
       WHERE id = ?
         AND is_deleted = 0
-      LIMIT 1
     `, [id]);
 
     if (rows.length === 0) {

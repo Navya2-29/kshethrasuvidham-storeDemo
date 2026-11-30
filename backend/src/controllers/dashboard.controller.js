@@ -19,14 +19,14 @@ exports.getDashboard = async (req, res) => {
     const [[todaySales]] = await db.query(`
       SELECT COALESCE(SUM(bill_amount),0) total
       FROM sales_header
-      WHERE receipt_date = CURDATE()
+      WHERE receipt_date = CAST(GETDATE() AS DATE)
       AND status='ACTIVE'
     `);
 
     const [[todayPurchase]] = await db.query(`
       SELECT COALESCE(SUM(bill_amount),0) total
       FROM purchase_header
-      WHERE receipt_date = CURDATE()
+      WHERE receipt_date = CAST(GETDATE() AS DATE)
       AND is_deleted = 0
     `);
 
@@ -76,15 +76,14 @@ exports.getDashboard = async (req, res) => {
     `);
 
     const [topProducts] = await db.query(`
-      SELECT 
+      SELECT TOP 5
         p.product_name,
         SUM(si.qty) qty,
         SUM(si.amount) amount
       FROM sales_items si
       JOIN products p ON p.id = si.product_id
-      GROUP BY si.product_id
+      GROUP BY si.product_id, p.product_name
       ORDER BY qty DESC
-      LIMIT 5
     `);
 
     res.json({

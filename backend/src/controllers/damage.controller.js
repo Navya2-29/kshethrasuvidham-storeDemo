@@ -4,32 +4,35 @@ const { mirrorToSoleDepartment } = require("../utils/stockSync.util");
 // Ensure the damage_records table exists
 async function ensureTable() {
   await db.query(`
-    CREATE TABLE IF NOT EXISTS damage_records (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      damage_no VARCHAR(50) NOT NULL UNIQUE,
-      product_id INT NOT NULL,
-      department_id INT DEFAULT NULL,
-      damaged_qty DECIMAL(10,2) NOT NULL,
-      cost_price DECIMAL(10,2) DEFAULT 0,
-      selling_price DECIMAL(10,2) DEFAULT 0,
-      total_loss DECIMAL(10,2) DEFAULT 0,
-      damage_type VARCHAR(50) DEFAULT 'Broken',
-      damage_date DATE NOT NULL,
-      remarks TEXT,
-      created_by INT DEFAULT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      INDEX idx_prod (product_id),
-      INDEX idx_dept (department_id)
-    )
+    IF OBJECT_ID(N'dbo.damage_records', N'U') IS NULL
+    BEGIN
+      CREATE TABLE [dbo].[damage_records] (
+        [id] INT IDENTITY(1,1) PRIMARY KEY,
+        [damage_no] NVARCHAR(50) NOT NULL UNIQUE,
+        [product_id] INT NOT NULL,
+        [department_id] INT DEFAULT NULL,
+        [damaged_qty] DECIMAL(10,2) NOT NULL,
+        [cost_price] DECIMAL(10,2) DEFAULT 0,
+        [selling_price] DECIMAL(10,2) DEFAULT 0,
+        [total_loss] DECIMAL(10,2) DEFAULT 0,
+        [damage_type] NVARCHAR(50) DEFAULT 'Broken',
+        [damage_date] DATE NOT NULL,
+        [remarks] NVARCHAR(MAX),
+        [created_by] INT DEFAULT NULL,
+        [created_at] DATETIME2 DEFAULT GETDATE()
+      );
+      CREATE NONCLUSTERED INDEX [idx_damage_prod] ON [dbo].[damage_records] ([product_id]);
+      CREATE NONCLUSTERED INDEX [idx_damage_dept] ON [dbo].[damage_records] ([department_id]);
+    END
   `);
 }
 
 // Generate next damage reference number (e.g. DMG-0001)
 async function generateDamageNo() {
   const [[maxRow]] = await db.query(
-    `SELECT MAX(CAST(SUBSTRING(damage_no, 5) AS UNSIGNED)) AS max_num 
+    `SELECT MAX(CAST(SUBSTRING(damage_no, 5, 20) AS INT)) AS max_num 
      FROM damage_records 
-     WHERE damage_no REGEXP '^DMG-[0-9]+$'`
+     WHERE damage_no LIKE 'DMG-[0-9]%'`
   );
   if (maxRow && maxRow.max_num) {
     const nextSeq = Number(maxRow.max_num) + 1;
@@ -156,12 +159,12 @@ exports.createDamageRecord = async (req, res) => {
     // 3. Deduct stock and increment damaged_qty in stock table
     await conn.query(
       `UPDATE stock
-       SET qty = GREATEST(0, qty - ?),
+       SET qty = CASE WHEN qty >= ? THEN qty - ? ELSE 0 END,
            damaged_qty = damaged_qty + ?
        WHERE product_id = ?
          AND location_type = ?
          AND location_id = ?`,
-      [qty, qty, product_id, locType, locId]
+      [qty, qty, qty, product_id, locType, locId]
     );
 
     if (locType === "MAIN_STORE") {
@@ -243,11 +246,11 @@ exports.deleteDamageRecord = async (req, res) => {
     await conn.query(
       `UPDATE stock
        SET qty = qty + ?,
-           damaged_qty = GREATEST(0, damaged_qty - ?)
+           damaged_qty = CASE WHEN damaged_qty >= ? THEN damaged_qty - ? ELSE 0 END
        WHERE product_id = ?
          AND location_type = ?
          AND location_id = ?`,
-      [qty, qty, record.product_id, locType, locId]
+      [qty, qty, qty, record.product_id, locType, locId]
     );
 
     if (locType === "MAIN_STORE") {

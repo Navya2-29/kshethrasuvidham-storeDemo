@@ -31,7 +31,7 @@ exports.getPurchaseReport = async (req, res) => {
         ph.created_by,
         u.username AS created_by_name,
         (SELECT COUNT(*) FROM purchase_items pi WHERE pi.purchase_id = ph.id) AS total_items,
-        (SELECT GROUP_CONCAT(CONCAT(p.product_name, IF(pi.qty > 1, CONCAT(' (x', pi.qty, ')'), '')) SEPARATOR ', ')
+        (SELECT STRING_AGG(CONCAT(p.product_name, IIF(pi.qty > 1, CONCAT(' (x', CAST(pi.qty AS VARCHAR(20)), ')'), '')), ', ')
          FROM purchase_items pi
          LEFT JOIN products p ON pi.product_id = p.id
          WHERE pi.purchase_id = ph.id) AS product_names,
@@ -52,13 +52,13 @@ exports.getPurchaseReport = async (req, res) => {
     const params = [];
 
     if (from_date && to_date) {
-      query += ` AND DATE(COALESCE(ph.receipt_date, ph.invoice_date)) BETWEEN ? AND ?`;
+      query += ` AND CAST(COALESCE(ph.receipt_date, ph.invoice_date) AS DATE) BETWEEN ? AND ?`;
       params.push(from_date, to_date);
     } else if (from_date) {
-      query += ` AND DATE(COALESCE(ph.receipt_date, ph.invoice_date)) >= ?`;
+      query += ` AND CAST(COALESCE(ph.receipt_date, ph.invoice_date) AS DATE) >= ?`;
       params.push(from_date);
     } else if (to_date) {
-      query += ` AND DATE(COALESCE(ph.receipt_date, ph.invoice_date)) <= ?`;
+      query += ` AND CAST(COALESCE(ph.receipt_date, ph.invoice_date) AS DATE) <= ?`;
       params.push(to_date);
     }
 
@@ -155,7 +155,7 @@ exports.getPurchaseReturnReport = async (req, res) => {
         ph.created_by,
         u_creat.username AS created_by_name,
         (SELECT COUNT(*) FROM purchase_items pi WHERE pi.purchase_id = ph.id) AS total_items,
-        (SELECT GROUP_CONCAT(CONCAT(p.product_name, IF(pi.qty > 1, CONCAT(' (x', pi.qty, ')'), '')) SEPARATOR ', ')
+        (SELECT STRING_AGG(CONCAT(p.product_name, IIF(pi.qty > 1, CONCAT(' (x', CAST(pi.qty AS VARCHAR(20)), ')'), '')), ', ')
          FROM purchase_items pi
          LEFT JOIN products p ON pi.product_id = p.id
          WHERE pi.purchase_id = ph.id) AS product_names
@@ -169,13 +169,13 @@ exports.getPurchaseReturnReport = async (req, res) => {
     const params = [];
 
     if (from_date && to_date) {
-      query += ` AND DATE(COALESCE(ph.cancelled_at, ph.receipt_date, ph.invoice_date)) BETWEEN ? AND ?`;
+      query += ` AND CAST(COALESCE(ph.cancelled_at, ph.receipt_date, ph.invoice_date) AS DATE) BETWEEN ? AND ?`;
       params.push(from_date, to_date);
     } else if (from_date) {
-      query += ` AND DATE(COALESCE(ph.cancelled_at, ph.receipt_date, ph.invoice_date)) >= ?`;
+      query += ` AND CAST(COALESCE(ph.cancelled_at, ph.receipt_date, ph.invoice_date) AS DATE) >= ?`;
       params.push(from_date);
     } else if (to_date) {
-      query += ` AND DATE(COALESCE(ph.cancelled_at, ph.receipt_date, ph.invoice_date)) <= ?`;
+      query += ` AND CAST(COALESCE(ph.cancelled_at, ph.receipt_date, ph.invoice_date) AS DATE) <= ?`;
       params.push(to_date);
     }
 
@@ -184,7 +184,7 @@ exports.getPurchaseReturnReport = async (req, res) => {
       params.push(supplier_id);
     }
 
-    query += ` ORDER BY COALESCE(ph.cancelled_at, ph.id) DESC`;
+    query += ` ORDER BY ph.cancelled_at DESC, ph.id DESC`;
 
     const [rows] = await db.query(query, params);
 
@@ -243,13 +243,13 @@ exports.getProductWisePurchaseReport = async (req, res) => {
     const params = [];
 
     if (from_date && to_date) {
-      query += ` AND DATE(ph.invoice_date) BETWEEN ? AND ?`;
+      query += ` AND CAST(ph.invoice_date AS DATE) BETWEEN ? AND ?`;
       params.push(from_date, to_date);
     } else if (from_date) {
-      query += ` AND DATE(ph.invoice_date) >= ?`;
+      query += ` AND CAST(ph.invoice_date AS DATE) >= ?`;
       params.push(from_date);
     } else if (to_date) {
-      query += ` AND DATE(ph.invoice_date) <= ?`;
+      query += ` AND CAST(ph.invoice_date AS DATE) <= ?`;
       params.push(to_date);
     }
 

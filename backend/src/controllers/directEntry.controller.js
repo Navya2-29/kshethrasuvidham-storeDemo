@@ -87,21 +87,18 @@ exports.createDirectEntry = async (req, res) => {
     ]);
 
     /* UPDATE STOCK */
-    await conn.query(`
-      INSERT INTO stock (
-        product_id,
-        location_type,
-        location_id,
-        qty
-      )
-      VALUES (?, 'MAIN_STORE', 0, ?)
-
-      ON DUPLICATE KEY UPDATE
-      qty = qty + VALUES(qty)
-    `, [
-      product_id,
-      qty
-    ]);
+    const [existingStock] = await conn.query(
+      `SELECT id FROM stock WHERE product_id = ? AND location_type = 'MAIN_STORE' AND location_id = 0`,
+      [product_id]
+    );
+    if (existingStock.length > 0) {
+      await conn.query(`UPDATE stock SET qty = qty + ? WHERE id = ?`, [qty, existingStock[0].id]);
+    } else {
+      await conn.query(
+        `INSERT INTO stock (product_id, location_type, location_id, qty) VALUES (?, 'MAIN_STORE', 0, ?)`,
+        [product_id, qty]
+      );
+    }
 
     await mirrorToSoleDepartment(conn, product_id, qty);
 

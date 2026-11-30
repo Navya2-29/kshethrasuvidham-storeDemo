@@ -349,7 +349,7 @@ exports.getAllSales = async (req, res) => {
         u.username AS cashier_name,
         sh.created_at,
         (SELECT COUNT(*) FROM sales_items si WHERE si.sales_id = sh.id) AS total_items,
-        (SELECT GROUP_CONCAT(CONCAT(si.product_name, IF(si.qty > 1, CONCAT(' (x', si.qty, ')'), '')) SEPARATOR ', ') FROM sales_items si WHERE si.sales_id = sh.id) AS product_names
+        (SELECT STRING_AGG(CONCAT(si.product_name, IIF(si.qty > 1, CONCAT(' (x', CAST(si.qty AS VARCHAR(20)), ')'), '')), ', ') FROM sales_items si WHERE si.sales_id = sh.id) AS product_names
       FROM sales_header sh
       LEFT JOIN departments d ON sh.department_id = d.id
       LEFT JOIN users u ON sh.created_by = u.id

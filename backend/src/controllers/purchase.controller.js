@@ -115,18 +115,22 @@ exports.createPurchase = async (req, res) => {
         ]
       );
 
-      // Update STOCK (MAIN STORE / godown - purchases always land here,
-      // regardless of which department is selected in the app; stock only
-      // reaches a department via Stock Transfer)
-      await conn.query(
-        `INSERT INTO stock
-        (product_id, location_type, location_id, qty, free_qty)
-        VALUES (?, 'MAIN_STORE', 0, ?, ?)
-        ON DUPLICATE KEY UPDATE
-          qty = qty + VALUES(qty),
-          free_qty = free_qty + VALUES(free_qty)`,
-        [item.product_id, qty, free_qty]
+      // Update STOCK (MAIN STORE / godown)
+      const [existingStock] = await conn.query(
+        `SELECT id FROM stock WHERE product_id = ? AND location_type = 'MAIN_STORE' AND location_id = 0`,
+        [item.product_id]
       );
+      if (existingStock.length > 0) {
+        await conn.query(
+          `UPDATE stock SET qty = qty + ?, free_qty = free_qty + ? WHERE id = ?`,
+          [qty, free_qty, existingStock[0].id]
+        );
+      } else {
+        await conn.query(
+          `INSERT INTO stock (product_id, location_type, location_id, qty, free_qty) VALUES (?, 'MAIN_STORE', 0, ?, ?)`,
+          [item.product_id, qty, free_qty]
+        );
+      }
 
       await mirrorToSoleDepartment(conn, item.product_id, qty, free_qty);
     }
@@ -182,7 +186,7 @@ exports.getAllPurchases = async (req, res) => {
         ph.created_by,
         u2.username AS created_by_name,
         (SELECT COUNT(*) FROM purchase_items pi WHERE pi.purchase_id = ph.id) AS total_items,
-        (SELECT GROUP_CONCAT(CONCAT(p.product_name, IF(pi.qty > 1, CONCAT(' (x', pi.qty, ')'), '')) SEPARATOR ', ')
+        (SELECT STRING_AGG(CONCAT(p.product_name, IIF(pi.qty > 1, CONCAT(' (x', CAST(pi.qty AS VARCHAR(20)), ')'), '')), ', ')
          FROM purchase_items pi
          LEFT JOIN products p ON pi.product_id = p.id
          WHERE pi.purchase_id = ph.id) AS product_names
@@ -322,15 +326,21 @@ exports.updatePurchase = async (req, res) => {
         ]
       );
 
-      await conn.query(
-        `INSERT INTO stock
-        (product_id, location_type, location_id, qty, free_qty)
-        VALUES (?, 'MAIN_STORE', 0, ?, ?)
-        ON DUPLICATE KEY UPDATE
-          qty = qty + VALUES(qty),
-          free_qty = free_qty + VALUES(free_qty)`,
-        [item.product_id, qty, free_qty]
+      const [existingStock] = await conn.query(
+        `SELECT id FROM stock WHERE product_id = ? AND location_type = 'MAIN_STORE' AND location_id = 0`,
+        [item.product_id]
       );
+      if (existingStock.length > 0) {
+        await conn.query(
+          `UPDATE stock SET qty = qty + ?, free_qty = free_qty + ? WHERE id = ?`,
+          [qty, free_qty, existingStock[0].id]
+        );
+      } else {
+        await conn.query(
+          `INSERT INTO stock (product_id, location_type, location_id, qty, free_qty) VALUES (?, 'MAIN_STORE', 0, ?, ?)`,
+          [item.product_id, qty, free_qty]
+        );
+      }
 
       await mirrorToSoleDepartment(conn, item.product_id, qty, free_qty);
     }

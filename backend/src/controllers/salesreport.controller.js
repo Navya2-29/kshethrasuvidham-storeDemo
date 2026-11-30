@@ -35,13 +35,13 @@ exports.getSalesReport = async (req, res) => {
     const params = [];
 
     if (from_date && to_date) {
-      query += ` AND DATE(sh.receipt_date) BETWEEN ? AND ?`;
+      query += ` AND CAST(sh.receipt_date AS DATE) BETWEEN ? AND ?`;
       params.push(from_date, to_date);
     } else if (from_date) {
-      query += ` AND DATE(sh.receipt_date) >= ?`;
+      query += ` AND CAST(sh.receipt_date AS DATE) >= ?`;
       params.push(from_date);
     } else if (to_date) {
-      query += ` AND DATE(sh.receipt_date) <= ?`;
+      query += ` AND CAST(sh.receipt_date AS DATE) <= ?`;
       params.push(to_date);
     }
 
@@ -120,7 +120,7 @@ exports.getItemWiseSalesReport = async (req, res) => {
         sh.payment_mode,
         COALESCE(u.username, 'Counter') AS username,
         sh.receipt_date,
-        COALESCE(GREATEST(0, (si.qty * si.selling_price) - si.amount), 0) AS discount_amount,
+        COALESCE(CASE WHEN ((si.qty * si.selling_price) - si.amount) > 0 THEN ((si.qty * si.selling_price) - si.amount) ELSE 0 END, 0) AS discount_amount,
         (COALESCE(si.cgst, 0) + COALESCE(si.sgst, 0)) AS tax_amount,
         si.gst_percentage,
         si.amount AS total_amount
@@ -133,13 +133,13 @@ exports.getItemWiseSalesReport = async (req, res) => {
     const params = [];
 
     if (from_date && to_date) {
-      query += ` AND DATE(sh.receipt_date) BETWEEN ? AND ?`;
+      query += ` AND CAST(sh.receipt_date AS DATE) BETWEEN ? AND ?`;
       params.push(from_date, to_date);
     } else if (from_date) {
-      query += ` AND DATE(sh.receipt_date) >= ?`;
+      query += ` AND CAST(sh.receipt_date AS DATE) >= ?`;
       params.push(from_date);
     } else if (to_date) {
-      query += ` AND DATE(sh.receipt_date) <= ?`;
+      query += ` AND CAST(sh.receipt_date AS DATE) <= ?`;
       params.push(to_date);
     }
 

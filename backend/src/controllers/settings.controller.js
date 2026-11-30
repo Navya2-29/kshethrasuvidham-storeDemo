@@ -60,7 +60,7 @@ exports.saveSettings = async (req, res) => {
           department_count=?,
           is_bookstore=?,
           version_no=?,
-          status=IF(expiry_date < CURDATE(),'EXPIRED','ACTIVE')
+          status=IIF(expiry_date < CAST(GETDATE() AS DATE),'EXPIRED','ACTIVE')
         WHERE id=1`,
         [
           data.client_name || '',
