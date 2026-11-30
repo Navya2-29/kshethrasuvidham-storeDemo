@@ -16,7 +16,7 @@ export class AuthStateService {
   isLoggedIn = computed(() => !!this._token());
 
   //  ROLE (IMPORTANT)
-  role = computed(() => this._user()?.role_name || null);
+  role = computed(() => this._user()?.role || this._user()?.role_name || null);
 
   //  ROLE CHECK (VERY USEFUL)
   hasRole = (roles: string[]) =>
