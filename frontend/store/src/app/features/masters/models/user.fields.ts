@@ -15,10 +15,10 @@ export const USER_FIELDS: FieldConfig[] = [
   {
     name: 'password',
     label: 'Password',
-    type: 'text',
+    type: 'password',
     required: true,
     width: '200px',
-   hidden: (editMode) => editMode,
+    placeholder: 'Enter password',
     errors: {
       required: 'Password required'
     }

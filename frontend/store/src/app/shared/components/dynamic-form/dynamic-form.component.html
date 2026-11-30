@@ -13,13 +13,12 @@
 
       <td>
         <ng-container *ngIf="controlMap[field.name] as ctrl">
-          <!-- TEXT -->
+          <!-- TEXT / EMAIL / NUMBER -->
           <input
             *ngIf="
               field.type === 'text' ||
               field.type === 'email' ||
-              field.type === 'number' ||
-              field.type === 'password'
+              field.type === 'number'
             "
             [type]="field.type"
             [formControlName]="field.name"
@@ -28,6 +27,26 @@
             [style.width]="field.width"
             [readonly]="disabledMap[field.name] || loading"
           />
+
+          <!-- PASSWORD WITH TOGGLE -->
+          <div *ngIf="field.type === 'password'" style="position: relative; display: inline-block;">
+            <input
+              [type]="showPassword[field.name] ? 'text' : 'password'"
+              [formControlName]="field.name"
+              [placeholder]="field.placeholder || ''"
+              [style.width]="field.width"
+              [readonly]="disabledMap[field.name] || loading"
+              style="padding-right: 32px;"
+            />
+            <button
+              type="button"
+              (click)="togglePassword(field.name)"
+              style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 0; line-height: 1; font-size: 14px;"
+              [title]="showPassword[field.name] ? 'Hide password' : 'Show password'"
+            >
+              {{ showPassword[field.name] ? '👁️' : '🙈' }}
+            </button>
+          </div>
 
           <!-- DATE -->
           <input

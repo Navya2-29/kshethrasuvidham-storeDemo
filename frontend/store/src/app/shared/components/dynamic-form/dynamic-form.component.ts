@@ -18,9 +18,14 @@ export class DynamicFormComponent implements OnChanges{
 
   @Output() submit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();
- previewUrls: Record<string, string> = {};
+  previewUrls: Record<string, string> = {};
   disabledMap: Record<string, boolean> = {};
   controlMap: Record<string, any> = {};
+  showPassword: Record<string, boolean> = {};
+
+  togglePassword(fieldName: string): void {
+    this.showPassword[fieldName] = !this.showPassword[fieldName];
+  }
 
   ngOnChanges( changes: SimpleChanges) {
     if (changes['fields']) {

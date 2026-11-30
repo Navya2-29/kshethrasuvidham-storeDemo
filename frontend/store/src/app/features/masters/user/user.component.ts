@@ -36,6 +36,12 @@ export class UserComponent implements OnInit {
   editId: number | null = null;
 
   loggedUser: any;
+  roleOptions: { label: string; value: any }[] = [];
+
+  get isAdminOrSuperAdmin(): boolean {
+    const role = (this.authState.role() || this.authState.user()?.role || '').toUpperCase();
+    return role === 'ADMIN' || role === 'SUPER_ADMIN';
+  }
 
   // =========================
   // CONSTRUCTOR
@@ -105,34 +111,70 @@ this.updatePasswordValidator();
           value: role.id
         }));
 
-        // IMPORTANT: immutable update
-        this.fields = USER_FIELDS.map(field =>
-          field.name === 'role_id'
-            ? { ...field, options }
-            : field
-        );
-
-        this.cdr.markForCheck();
+        this.updateFields();
       });
+  }
+
+  // Update visible fields and password requirement based on mode and role
+  private updateFields(): void {
+    const canChangePassword = !this.editMode || this.isAdminOrSuperAdmin;
+
+    this.fields = USER_FIELDS
+      .filter(field => {
+        if (field.name === 'password') {
+          return canChangePassword;
+        }
+        return true;
+      })
+      .map(field => {
+        if (field.name === 'role_id') {
+          return { ...field, options: this.roleOptions };
+        }
+        if (field.name === 'password') {
+          if (this.editMode) {
+            return {
+              ...field,
+              required: false,
+              label: 'New Password',
+              placeholder: 'Enter new password to change'
+            };
+          } else {
+            return {
+              ...field,
+              required: true,
+              label: 'Password',
+              placeholder: 'Enter password'
+            };
+          }
+        }
+        return field;
+      });
+
+    this.updatePasswordValidator();
+    this.cdr.markForCheck();
   }
 
   // =========================
   // SAVE (SAFE GUARD)
   // =========================
   save(data: any): void {
-
-   
- if (this.form.invalid) {
-    this.form.markAllAsTouched();
-    return;
-  }
-   if (this.loading) return; 
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    if (this.loading) return; 
     this.loading = true;
+
+    const payload = { ...data };
+    // In edit mode: if password was left blank, do not send it so existing password is kept
+    if (this.editMode && (!payload.password || !payload.password.trim())) {
+      delete payload.password;
+    }
 
     const request$ =
       this.editMode && this.editId
-        ? this.userService.updateUser(this.editId, data)
-        : this.userService.createUser(data);
+        ? this.userService.updateUser(this.editId, payload)
+        : this.userService.createUser(payload);
 
     request$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -171,10 +213,11 @@ this.updatePasswordValidator();
       username: row.username,
       email: row.email,
       mobile_number: row.mobile_number,
-      role_id: row.role_id
+      role_id: row.role_id,
+      password: row.password || ''
     });
-this.updatePasswordValidator();
-    this.cdr.markForCheck();
+
+    this.updateFields();
   }
 
   // =========================
@@ -197,22 +240,20 @@ this.updatePasswordValidator();
     this.editId = null;
 
     this.form.reset();
-    this.updatePasswordValidator();
+    this.updateFields();
   }
+
   private updatePasswordValidator(): void {
+    const passwordControl = this.form.get('password');
+    if (!passwordControl) return;
 
-  const passwordControl = this.form.get('password');
-
-  if (!passwordControl) return;
-
-  if (this.editMode) {
-    // UPDATE → NOT REQUIRED
-    passwordControl.clearValidators();
-  } else {
-    // CREATE → REQUIRED
-    passwordControl.setValidators([Validators.required]);
+    if (this.editMode) {
+      // UPDATE → NOT REQUIRED
+      passwordControl.clearValidators();
+    } else {
+      // CREATE → REQUIRED
+      passwordControl.setValidators([Validators.required]);
+    }
+    passwordControl.updateValueAndValidity();
   }
-
-  passwordControl.updateValueAndValidity();
-}
 }
