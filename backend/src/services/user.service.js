@@ -20,6 +20,65 @@ function canManage(loggedRole, targetRole) {
     ?.includes(targetRole);
 }
 
+// Check if a user has created any records in audit logs
+async function isUserReferenced(connOrDb, userId) {
+  const tables = [
+    'sales_header',
+    'purchase_header',
+    'products',
+    'direct_entry',
+    'damage_records',
+    'stock_transfer',
+    'opening_stock',
+    'stock_ledger'
+  ];
+  for (const table of tables) {
+    try {
+      const [[{ count }]] = await connOrDb.query(
+        `SELECT COUNT(*) as count FROM ${table} WHERE created_by = ?`,
+        [userId]
+      );
+      if (count > 0) return true;
+    } catch (e) {}
+  }
+  return false;
+}
+
+// Free up unique constraints held by an inactive user
+async function freeInactiveUser(connOrDb, userId) {
+  const referenced = await isUserReferenced(connOrDb, userId);
+  if (!referenced) {
+    await connOrDb.query("DELETE FROM users WHERE id = ?", [userId]);
+  } else {
+    await connOrDb.query(
+      `UPDATE users 
+       SET username = CONCAT(username, '_del_', id),
+           email = CONCAT(id, '_del_', email),
+           mobile_number = CONCAT(id, '_del_', mobile_number)
+       WHERE id = ?`,
+      [userId]
+    );
+  }
+}
+
+// Validate basic required fields
+function validateUserInput(data, isCreate = true) {
+  if (isCreate) {
+    const username = (data.username || "").trim();
+    if (!username) {
+      const err = new Error("Username is required");
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  if (!data.role_id) {
+    const err = new Error("Role is required");
+    err.statusCode = 400;
+    throw err;
+  }
+}
+
 exports.getAllUsers = async (loggedUser) => {
 
   const allowedRoles =
@@ -98,6 +157,7 @@ exports.createUser = async (
   loggedUser,
   data
 ) => {
+  validateUserInput(data, true);
 
   const targetRole =
     await getRoleName(data.role_id);
@@ -108,9 +168,55 @@ exports.createUser = async (
       targetRole
     )
   ) {
-    throw new Error(
+    const err = new Error(
       "No permission to create this role"
     );
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const username = data.username.trim();
+  const email = data.email.trim();
+  const mobile = data.mobile_number.toString().trim();
+
+  // Check active duplicates
+  const [activeUser] = await db.query(
+    "SELECT id FROM users WHERE username = ? AND is_active = 1",
+    [username]
+  );
+  if (activeUser.length > 0) {
+    const err = new Error("Username already exists");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const [activeEmail] = await db.query(
+    "SELECT id FROM users WHERE email = ? AND is_active = 1",
+    [email]
+  );
+  if (activeEmail.length > 0) {
+    const err = new Error("Email already exists");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const [activeMobile] = await db.query(
+    "SELECT id FROM users WHERE mobile_number = ? AND is_active = 1",
+    [mobile]
+  );
+  if (activeMobile.length > 0) {
+    const err = new Error("Mobile number already exists");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Free any inactive users holding username, email, or mobile
+  const [inactiveRows] = await db.query(
+    "SELECT id FROM users WHERE (username = ? OR email = ? OR mobile_number = ?) AND is_active = 0",
+    [username, email, mobile]
+  );
+  for (const row of inactiveRows) {
+    await freeInactiveUser(db, row.id);
   }
 
   const passwordHash =
@@ -128,10 +234,10 @@ exports.createUser = async (
     )
     VALUES (?,?,?,?,?,?)
   `, [
-    data.username,
+    username,
     passwordHash,
-    data.email,
-    data.mobile_number,
+    email,
+    mobile,
     data.role_id,
     loggedUser.id
   ]);
@@ -144,17 +250,58 @@ exports.updateUser = async (loggedUser, userId, data) => {
   const existing = await exports.getUserById(loggedUser, userId);
 
   if (!existing) {
-    throw new Error("User not found");
+    const err = new Error("User not found");
+    err.statusCode = 404;
+    throw err;
   }
 
   if (!canManage(loggedUser.role, existing.role_name)) {
-    throw new Error("No permission to update user");
+    const err = new Error("No permission to update user");
+    err.statusCode = 403;
+    throw err;
   }
+
+  validateUserInput(data, false);
 
   const newRole = await getRoleName(data.role_id);
 
   if (!canManage(loggedUser.role, newRole)) {
-    throw new Error("No permission to assign role");
+    const err = new Error("No permission to assign role");
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const email = data.email.trim();
+  const mobile = data.mobile_number.toString().trim();
+
+  // Check active duplicates excluding this user
+  const [activeEmail] = await db.query(
+    "SELECT id FROM users WHERE email = ? AND id != ? AND is_active = 1",
+    [email, userId]
+  );
+  if (activeEmail.length > 0) {
+    const err = new Error("Email already exists");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const [activeMobile] = await db.query(
+    "SELECT id FROM users WHERE mobile_number = ? AND id != ? AND is_active = 1",
+    [mobile, userId]
+  );
+  if (activeMobile.length > 0) {
+    const err = new Error("Mobile number already exists");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Free any inactive user holding this email or mobile
+  const [inactiveRows] = await db.query(
+    "SELECT id FROM users WHERE (email = ? OR mobile_number = ?) AND id != ? AND is_active = 0",
+    [email, mobile, userId]
+  );
+  for (const row of inactiveRows) {
+    await freeInactiveUser(db, row.id);
   }
 
   if (!data.password || data.password === "") {
@@ -162,7 +309,6 @@ exports.updateUser = async (loggedUser, userId, data) => {
   }
 
   const fields = [
-    "username = ?",
     "email = ?",
     "mobile_number = ?",
     "role_id = ?",
@@ -170,14 +316,13 @@ exports.updateUser = async (loggedUser, userId, data) => {
   ];
 
   const values = [
-    data.username,
-    data.email,
-    data.mobile_number,
+    email,
+    mobile,
     data.role_id,
     loggedUser.id
   ];
 
-  if (data.password) {
+  if (data.password && data.password.trim()) {
     const hashedPassword = await hashPassword(data.password);
     fields.push("password = ?");
     values.push(hashedPassword);
@@ -191,7 +336,6 @@ exports.updateUser = async (loggedUser, userId, data) => {
     WHERE id = ?
   `, values);
 
-  // 👇 RETURN MESSAGE HERE
   return {
     message: "User updated successfully"
   };
@@ -202,18 +346,29 @@ exports.deleteUser = async (loggedUser, userId) => {
   const existing = await exports.getUserById(loggedUser, userId);
 
   if (!existing) {
-    throw new Error("User not found");
+    const err = new Error("User not found");
+    err.statusCode = 404;
+    throw err;
   }
 
-  await db.query(`
-    UPDATE users
-    SET is_active = 0,
-        updated_by = ?
-    WHERE id = ?
-  `, [
-    loggedUser.id,
-    userId
-  ]);
+  const referenced = await isUserReferenced(db, userId);
+
+  if (!referenced) {
+    await db.query("DELETE FROM users WHERE id = ?", [userId]);
+  } else {
+    await db.query(`
+      UPDATE users
+      SET is_active = 0,
+          username = CONCAT(username, '_del_', id),
+          email = CONCAT(id, '_del_', email),
+          mobile_number = CONCAT(id, '_del_', mobile_number),
+          updated_by = ?
+      WHERE id = ?
+    `, [
+      loggedUser.id,
+      userId
+    ]);
+  }
 
   return true;
 };

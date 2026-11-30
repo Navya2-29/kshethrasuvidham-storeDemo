@@ -33,6 +33,12 @@ router.delete(
   verifyAccessToken,
   controller.deleteUser
 );
+
+router.delete(
+  "/:id",
+  verifyAccessToken,
+  controller.deleteUser
+);
 router.post(
   "/change-password/:id",
   verifyAccessToken,
