@@ -32,7 +32,7 @@
 
         <div class="field-box supplier-field">
           <label>Supplier <span class="mandatory">*</span></label>
-          <select formControlName="supplier_id">
+          <select formControlName="supplier_id" (change)="onSupplierSelectChange()">
             <option value="">Select</option>
             <option *ngFor="let s of filteredSuppliers" [value]="s.id">
               {{ s.supplier_name }}
@@ -233,6 +233,10 @@
           <div class="bill-actions">
             <button type="submit" class="btn-save" [disabled]="isSaving">
               {{ isSaving ? "Saving..." : (isEditMode ? "Update" : "Save") }}
+            </button>
+
+            <button type="button" class="btn-cancel" *ngIf="isEditMode" (click)="resetForm()">
+              Cancel
             </button>
 
             <button type="button" class="btn-purchase-list" (click)="listAllpurchase()">

@@ -410,21 +410,23 @@ export class PurchaseComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const formVal = this.form.getRawValue();
+
     const payload: PurchasePayload = {
       header: {
-        order_no: this.form.value.order_no,
-        invoice_no: this.form.value.invoice_no,
-        supplier_id: this.form.value.supplier_id,
+        order_no: formVal.order_no,
+        invoice_no: formVal.invoice_no,
+        supplier_id: formVal.supplier_id,
 
-        invoice_date: this.form.value.invoice_date,
-        receipt_date: this.form.value.receipt_date,
-        total_amount: this.form.value.total_amount,
-        discount_amount: this.form.value.discount_amount,
-        other_charges: this.form.value.other_charges,
-        bill_amount: this.form.value.bill_amount,
+        invoice_date: formVal.invoice_date,
+        receipt_date: formVal.receipt_date,
+        total_amount: formVal.total_amount,
+        discount_amount: formVal.discount_amount,
+        other_charges: formVal.other_charges,
+        bill_amount: formVal.bill_amount,
         created_by: this.userId,
       },
-      items: this.form.value.items as PurchaseItem[],
+      items: formVal.items as PurchaseItem[],
     };
 
     this.isSaving = true;
@@ -435,12 +437,15 @@ export class PurchaseComponent implements OnInit, OnDestroy {
         : this.purchaseService.savePurchase(payload);
 
     request$.subscribe({
-      next: () => {
+      next: (res: any) => {
         this.isSaving = false;
+        this.notification.success(res?.message || (this.isEditMode ? 'Purchase updated successfully' : 'Purchase saved successfully'));
         this.resetForm();
       },
       error: (err) => {
         this.isSaving = false;
+        const msg = err?.error?.message || (this.isEditMode ? 'Failed to update purchase' : 'Failed to save purchase');
+        this.notification.error(msg);
         console.error(err);
       },
     });
@@ -513,22 +518,37 @@ export class PurchaseComponent implements OnInit, OnDestroy {
   }
 
   onSupplierCodeChange() {
-    const code = this.form.get('supplier_code')?.value?.toLowerCase() || '';
+    const raw = this.form.get('supplier_code')?.value;
+    const code = raw ? raw.toString().trim().toLowerCase() : '';
+
+    if (!code) {
+      this.filteredSuppliers = [...this.suppliers];
+      return;
+    }
 
     this.filteredSuppliers = this.suppliers.filter((s) =>
-      s.supplier_code.toLowerCase().includes(code),
+      (s.supplier_code || '').toString().toLowerCase().includes(code),
     );
 
     const exactMatch = this.suppliers.find(
-      (s) => s.supplier_code.toLowerCase() === code,
+      (s) => (s.supplier_code || '').toString().toLowerCase() === code,
     );
     if (exactMatch) {
       this.form.patchValue(
         { supplier_id: exactMatch.id },
         { emitEvent: false },
       );
-    } else {
-      this.form.patchValue({ supplier_id: null }, { emitEvent: false });
+    }
+  }
+
+  onSupplierSelectChange() {
+    const selectedId = this.form.get('supplier_id')?.value;
+    const supplier = this.suppliers.find((s) => s.id == selectedId);
+    if (supplier) {
+      this.form.patchValue(
+        { supplier_code: supplier.supplier_code || '' },
+        { emitEvent: false }
+      );
     }
   }
 
@@ -588,64 +608,73 @@ export class PurchaseComponent implements OnInit, OnDestroy {
   }
 
   editPurchase(id: number) {
-    this.purchaseService.getPurchaseById(id).subscribe((res) => {
-      this.initForm();
-      this.items.clear();
-      this.rowProducts = [];
+    this.purchaseService.getPurchaseById(id).subscribe({
+      next: (res) => {
+        this.initForm();
+        this.items.clear();
+        this.rowProducts = [];
 
-      const formatDate = (date: string) => {
-        return date ? date.split('T')[0] : '';
-      };
+        const formatDate = (date: string) => {
+          return date ? date.split('T')[0] : '';
+        };
 
-      this.form.patchValue({
-        order_no: res.header.order_no,
-        invoice_no: res.header.invoice_no,
-        supplier_id: res.header.supplier_id,
+        const supplier = this.suppliers.find(
+          (s) => s.id == res.header.supplier_id,
+        );
 
-        invoice_date: formatDate(res.header.invoice_date),
-        receipt_date: formatDate(res.header.receipt_date),
-        total_amount: res.header.total_amount,
-        discount_amount: res.header.discount_amount,
-        other_charges: res.header.other_charges,
-        bill_amount: res.header.bill_amount,
-        created_by: res.header.created_by,
-      });
+        this.form.patchValue({
+          order_no: res.header.order_no || '',
+          invoice_no: res.header.invoice_no,
+          supplier_id: res.header.supplier_id,
+          supplier_code: supplier ? supplier.supplier_code || '' : '',
 
-      const supplier = this.suppliers.find(
-        (s) => s.id == res.header.supplier_id,
-      );
-      this.form.patchValue({
-        supplier_code: supplier ? supplier.supplier_code : '',
-      });
+          invoice_date: formatDate(res.header.invoice_date),
+          receipt_date: formatDate(res.header.receipt_date),
+          total_amount: res.header.total_amount,
+          discount_amount: res.header.discount_amount,
+          other_charges: res.header.other_charges,
+          bill_amount: res.header.bill_amount,
+          created_by: res.header.created_by,
+        }, { emitEvent: false });
 
-      res.items.forEach((item: any) => {
-        const group = this.createItem();
+        if (res.items && res.items.length) {
+          res.items.forEach((item: any) => {
+            const group = this.createItem();
 
-        group.patchValue({
-          product_id: item.product_id,
-          hsn_code: item.hsn_code || '',
-          qty: item.qty,
-          free_qty: item.free_qty,
-          unit: item.unit,
-          mrp: item.mrp,
-          cost_price: item.cost_price,
-          discount: item.discount,
-          cgst: item.cgst,
-          sgst: item.sgst,
-          amount: item.amount,
-          gst_percent: item.gst_percent,
-          author_id: item.author_id || null,
-          publisher_id: item.publisher_id || null,
-        });
+            group.patchValue({
+              product_id: item.product_id,
+              hsn_code: item.hsn_code || '',
+              qty: item.qty,
+              free_qty: item.free_qty,
+              unit: item.unit,
+              mrp: item.mrp,
+              cost_price: item.cost_price,
+              discount: item.discount,
+              cgst: item.cgst,
+              sgst: item.sgst,
+              amount: item.amount,
+              gst_percent: item.gst_percent,
+              author_id: item.author_id || null,
+              publisher_id: item.publisher_id || null,
+            });
 
-        this.items.push(group);
-        this.rowProducts.push(this.products.find((p) => p.id === item.product_id) || null);
-      });
+            const product = this.products.find((p) => p.id == item.product_id) || null;
+            this.rowProducts.push(product);
+            this.items.push(group);
+          });
+        } else {
+          this.addItem();
+        }
 
-      this.isEditMode = true;
-      this.editId = id;
+        this.isEditMode = true;
+        this.editId = id;
 
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+      error: (err) => {
+        console.error(err);
+        this.notification.error(err?.error?.message || 'Failed to load purchase details');
+      }
     });
   }
 }
