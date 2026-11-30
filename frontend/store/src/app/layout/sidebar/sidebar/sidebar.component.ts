@@ -51,7 +51,7 @@ export class SidebarComponent {
       children: [
         { label: 'Opening', route: '/transaction/opening-stock' },
         { label: 'Direct-entry', route: '/transaction/direct-entry' },
-        { label: 'Order', route: '/transaction/order' },
+        // { label: 'Order', route: '/transaction/order' },
         { label: 'Purchase', route: '/transaction/purchase' },
         { label: 'Purchase Return List', route: '/transaction/purchase-return-list' },
         { label: 'Damage List', route: '/transaction/damage-list' },
