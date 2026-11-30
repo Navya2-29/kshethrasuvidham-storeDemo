@@ -259,7 +259,7 @@ exports.updatePurchase = async (req, res) => {
     }
 
     // 3) Update header
-    const [headerResult] = await conn.query(
+    await conn.query(
       `UPDATE purchase_header SET
         order_no=?,
         invoice_no=?,
@@ -284,11 +284,6 @@ exports.updatePurchase = async (req, res) => {
         id
       ]
     );
-
-    if (headerResult.affectedRows === 0) {
-      await conn.rollback();
-      return res.status(404).json({ message: "Purchase not found" });
-    }
 
     // 4) Delete old items
     await conn.query(
@@ -329,14 +324,12 @@ exports.updatePurchase = async (req, res) => {
 
       await conn.query(
         `INSERT INTO stock
-        (product_id, location_type, location_id, qty, free_qty, cost_price, mrp)
-        VALUES (?, 'MAIN_STORE', 0, ?, ?, ?, ?)
+        (product_id, location_type, location_id, qty, free_qty)
+        VALUES (?, 'MAIN_STORE', 0, ?, ?)
         ON DUPLICATE KEY UPDATE
           qty = qty + VALUES(qty),
-          free_qty = free_qty + VALUES(free_qty),
-          cost_price = VALUES(cost_price),
-          mrp = VALUES(mrp)`,
-        [item.product_id, qty, free_qty, cost_price, mrp]
+          free_qty = free_qty + VALUES(free_qty)`,
+        [item.product_id, qty, free_qty]
       );
 
       await mirrorToSoleDepartment(conn, item.product_id, qty, free_qty);
@@ -354,7 +347,7 @@ exports.updatePurchase = async (req, res) => {
     }
 
     res.status(500).json({
-      message: "Update failed"
+      message: err.message || "Update failed"
     });
   } finally {
     conn.release();
