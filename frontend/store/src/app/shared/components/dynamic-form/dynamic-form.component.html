@@ -23,6 +23,8 @@
             "
             [type]="field.type"
             [formControlName]="field.name"
+            [placeholder]="field.placeholder || ''"
+            [attr.maxlength]="field.numbersOnly ? 10 : null"
             [style.width]="field.width"
             [readonly]="disabledMap[field.name] || loading"
           />

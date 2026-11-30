@@ -28,10 +28,13 @@ export const USER_FIELDS: FieldConfig[] = [
     label: 'Email',
     type: 'email',
     required: true,
+    pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
     width: '220px',
+    placeholder: 'user@example.com',
     errors: {
       required: 'Email required',
-      email: 'Invalid email'
+      email: 'Enter a valid email address (e.g. user@example.com)',
+      pattern: 'Enter a valid email address (e.g. user@example.com)'
     }
   },
   {
@@ -42,9 +45,10 @@ export const USER_FIELDS: FieldConfig[] = [
     pattern: /^[0-9]{10}$/,
     numbersOnly: true,
     width: '140px',
+    placeholder: '10-digit mobile number',
     errors: {
       required: 'Mobile required',
-      pattern: 'Enter valid 10 digit number'
+      pattern: 'Enter valid 10-digit mobile number'
     }
   },
   {

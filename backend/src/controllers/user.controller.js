@@ -38,22 +38,21 @@ exports.createUser = async (req, res, next) => {
 
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") {
-
       let message = "Duplicate entry found";
-
       if (error.message.includes("uq_users_email")) {
         message = "Email already exists";
       }
-
       if (error.message.includes("username")) {
         message = "Username already exists";
       }
-
       if (error.message.includes("uq_users_mobile")) {
         message = "Mobile number already exists";
       }
-
       return res.status(400).json({ message });
+    }
+
+    if (error.statusCode || error.message) {
+      return res.status(error.statusCode || 400).json({ message: error.message });
     }
 
     next(error);
@@ -73,24 +72,22 @@ exports.updateUser = async (req, res, next) => {
     });
 
   } catch (error) {
-     //  DUPLICATE ENTRY HANDLING
     if (error.code === "ER_DUP_ENTRY") {
-
       let message = "Duplicate entry found";
-
       if (error.message.includes("uq_users_email")) {
         message = "Email already exists";
       }
-
       if (error.message.includes("uq_users_mobile")) {
         message = "Mobile number already exists";
       }
-
       if (error.message.includes("username")) {
         message = "Username already exists";
       }
-
       return res.status(400).json({ message });
+    }
+
+    if (error.statusCode || error.message) {
+      return res.status(error.statusCode || 400).json({ message: error.message });
     }
 
     next(error);
@@ -99,7 +96,6 @@ exports.updateUser = async (req, res, next) => {
 
 exports.deleteUser = async (req, res, next) => {
   try {
-
     await userService.deleteUser(
       req.user,
       req.params.id
@@ -110,6 +106,9 @@ exports.deleteUser = async (req, res, next) => {
     });
 
   } catch (error) {
+    if (error.statusCode || error.message) {
+      return res.status(error.statusCode || 400).json({ message: error.message });
+    }
     next(error);
   }
 };
