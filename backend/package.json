@@ -4,7 +4,9 @@
   "description": "application for store management",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node --watch server.js",
+    "build": "esbuild server.js --bundle --platform=node --target=node20 --outfile=dist/server.js --packages=external",
+    "start": "node dist/server.js"
   },
   "author": "Rinsha",
   "license": "ISC",
