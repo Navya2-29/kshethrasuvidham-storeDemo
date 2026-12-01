@@ -168,11 +168,10 @@ exports.transferStock = async (req, res) => {
     // =============================
     const [[mainStock]] = await conn.query(
       `SELECT qty, free_qty
-       FROM stock
+       FROM stock WITH (UPDLOCK, ROWLOCK)
        WHERE product_id = ?
        AND location_type = 'MAIN_STORE'
-       AND location_id = 0
-       FOR UPDATE`,
+       AND location_id = 0`,
       [productId]
     );
 

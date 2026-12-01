@@ -134,11 +134,10 @@ exports.createSale = async (req, res) => {
     for (let item of payload.items) {
       // 🔒 Lock stock row (VERY IMPORTANT)
       const [[stock]] = await connection.query(
-        `SELECT qty FROM stock
+        `SELECT qty FROM stock WITH (UPDLOCK, ROWLOCK)
              WHERE product_id = ?
              AND location_type = 'DEPARTMENT'
-             AND location_id = ?
-             FOR UPDATE`,
+             AND location_id = ?`,
         [item.product_id, payload.department_id],
       );
 
@@ -419,7 +418,7 @@ exports.cancelSale = async (req, res) => {
     await conn.beginTransaction();
 
     const [[sale]] = await conn.query(
-      `SELECT * FROM sales_header WHERE id = ? FOR UPDATE`,
+      `SELECT * FROM sales_header WITH (UPDLOCK, ROWLOCK) WHERE id = ?`,
       [id],
     );
 

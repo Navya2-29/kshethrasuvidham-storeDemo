@@ -13,9 +13,8 @@ async function generateInvoice(prefix = "SAL", connection) {
   // lock row (important)
   const [[row]] = await connection.query(
     `SELECT last_number
-     FROM invoice_sequence
-     WHERE prefix = ? AND month_key = ?
-     FOR UPDATE`,
+     FROM invoice_sequence WITH (UPDLOCK, ROWLOCK)
+     WHERE prefix = ? AND month_key = ?`,
     [prefix, monthKey]
   );
 

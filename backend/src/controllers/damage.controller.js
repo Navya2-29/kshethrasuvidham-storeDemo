@@ -229,7 +229,7 @@ exports.deleteDamageRecord = async (req, res) => {
     await conn.beginTransaction();
 
     const [[record]] = await conn.query(
-      `SELECT * FROM damage_records WHERE id = ? FOR UPDATE`,
+      `SELECT * FROM damage_records WITH (UPDLOCK, ROWLOCK) WHERE id = ?`,
       [id]
     );
 
