@@ -126,13 +126,14 @@ function validateProductInput(body, bookstore) {
 
 function mapDupEntryError(err) {
   if (err.code !== "ER_DUP_ENTRY") return null;
-  if (err.sqlMessage.includes("product_code")) return "Product code already exists";
+  const msg = err.sqlMessage || err.message || "";
+  if (msg.includes("product_code")) return "Product code already exists";
   // Check the more specific key name first - "uq_product_nameml" contains
   // "uq_product_name" as a substring, so order matters here.
-  if (err.sqlMessage.includes("uq_product_nameml")) return "Regional name already exists";
-  if (err.sqlMessage.includes("uq_product_name")) return "Product name already exists";
-  if (err.sqlMessage.includes("uq_hsn_code")) return "HSN code already exists";
-  if (err.sqlMessage.includes("uq_product_full")) {
+  if (msg.includes("uq_product_nameml")) return "Regional name already exists";
+  if (msg.includes("uq_product_name")) return "Product name already exists";
+  if (msg.includes("uq_hsn_code")) return "HSN code already exists";
+  if (msg.includes("uq_product_full")) {
     return "Same product already exists for this category, author and publisher";
   }
   return "Duplicate value";
@@ -382,13 +383,13 @@ exports.createProduct = async (req, res) => {
 
       for (const authorId of values.author_ids) {
         await conn.query(
-          "INSERT IGNORE INTO product_authors (product_id, author_id) VALUES (?, ?)",
+          "INSERT INTO product_authors (product_id, author_id) VALUES (?, ?)",
           [productId, authorId]
         );
       }
       for (const publisherId of values.publisher_ids) {
         await conn.query(
-          "INSERT IGNORE INTO product_publishers (product_id, publisher_id) VALUES (?, ?)",
+          "INSERT INTO product_publishers (product_id, publisher_id) VALUES (?, ?)",
           [productId, publisherId]
         );
       }
@@ -484,13 +485,13 @@ exports.updateProduct = async (req, res) => {
 
       for (const authorId of values.author_ids) {
         await conn.query(
-          "INSERT IGNORE INTO product_authors (product_id, author_id) VALUES (?, ?)",
+          "INSERT INTO product_authors (product_id, author_id) VALUES (?, ?)",
           [id, authorId]
         );
       }
       for (const publisherId of values.publisher_ids) {
         await conn.query(
-          "INSERT IGNORE INTO product_publishers (product_id, publisher_id) VALUES (?, ?)",
+          "INSERT INTO product_publishers (product_id, publisher_id) VALUES (?, ?)",
           [id, publisherId]
         );
       }

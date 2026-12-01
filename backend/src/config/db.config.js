@@ -109,17 +109,21 @@ function prepareMssqlRequest(request, sqlText, params = []) {
   return transformedSql;
 }
 
-/**
- * Unified query method compatible with mysql2 destructuring:
- * const [rows, result] = await db.query(sql, params);
- */
-async function query(sqlText, params = []) {
-  await poolConnect;
-  const request = pool.request();
+function normalizeMssqlError(err) {
+  if (err && (err.number === 2601 || err.number === 2627)) {
+    err.code = 'ER_DUP_ENTRY';
+    err.sqlMessage = err.sqlMessage || err.message || '';
+  }
+  return err;
+}
+
+async function executeRequest(request, sqlText, params = [], errorLabel = 'MSSQL Query Error') {
   const transformedSql = prepareMssqlRequest(request, sqlText, params);
 
-  // If this is an INSERT statement and doesn't ask for SCOPE_IDENTITY, append it
   const isInsert = /^\s*INSERT\s+INTO\b/i.test(transformedSql);
+  const isWrite = isInsert || /^\s*(UPDATE|DELETE)\b/i.test(transformedSql);
+
+  // Append SCOPE_IDENTITY() for INSERT statements so callers receive insertId
   const finalSql = isInsert && !/SCOPE_IDENTITY/i.test(transformedSql)
     ? `${transformedSql};\nSELECT SCOPE_IDENTITY() AS insertId;`
     : transformedSql;
@@ -134,7 +138,7 @@ async function query(sqlText, params = []) {
       if (isInsert) {
         const lastSet = result.recordsets[result.recordsets.length - 1];
         if (lastSet && lastSet[0] && lastSet[0].insertId !== undefined) {
-          insertId = lastSet[0].insertId;
+          insertId = Number(lastSet[0].insertId) || 0;
         }
         rows = result.recordsets[0] || [];
       } else {
@@ -144,19 +148,22 @@ async function query(sqlText, params = []) {
       rows = result.recordset;
     }
 
-    const affectedRows = (result.rowsAffected && result.rowsAffected.length > 0)
-      ? result.rowsAffected.reduce((a, b) => a + b, 0)
-      : 0;
+    const affectedRows = isInsert
+      ? (result.rowsAffected?.[0] ?? 0)
+      : (result.rowsAffected && result.rowsAffected.length > 0)
+        ? result.rowsAffected.reduce((a, b) => a + b, 0)
+        : 0;
 
     const meta = {
-      insertId: insertId || (result.recordset?.[0]?.insertId ?? 0),
+      insertId: insertId || (Number(result.recordset?.[0]?.insertId) || 0),
       affectedRows,
       rowsAffected: result.rowsAffected,
     };
 
-    return [rows, meta];
+    return [isWrite ? meta : rows, meta];
   } catch (err) {
-    console.error('MSSQL Query Error:', err.message);
+    normalizeMssqlError(err);
+    console.error(`${errorLabel}:`, err.message);
     console.error('Failed Query:', finalSql);
     console.error('Parameters:', params);
     throw err;
@@ -164,7 +171,16 @@ async function query(sqlText, params = []) {
 }
 
 /**
- * Unified transaction connection compatible with mysql2:
+ * Unified query method compatible with destructuring:
+ * const [rows, result] = await db.query(sql, params);
+ */
+async function query(sqlText, params = []) {
+  await poolConnect;
+  return executeRequest(pool.request(), sqlText, params, 'MSSQL Query Error');
+}
+
+/**
+ * Unified transaction connection:
  * const conn = await db.getConnection();
  * await conn.beginTransaction();
  * await conn.query(...);
@@ -185,50 +201,7 @@ async function getConnection() {
 
     async query(sqlText, params = []) {
       const request = inTransaction ? new sql.Request(transaction) : pool.request();
-      const transformedSql = prepareMssqlRequest(request, sqlText, params);
-
-      const isInsert = /^\s*INSERT\s+INTO\b/i.test(transformedSql);
-      const finalSql = isInsert && !/SCOPE_IDENTITY/i.test(transformedSql)
-        ? `${transformedSql};\nSELECT SCOPE_IDENTITY() AS insertId;`
-        : transformedSql;
-
-      try {
-        const result = await request.query(finalSql);
-
-        let rows = [];
-        let insertId = 0;
-
-        if (result.recordsets && result.recordsets.length > 0) {
-          if (isInsert) {
-            const lastSet = result.recordsets[result.recordsets.length - 1];
-            if (lastSet && lastSet[0] && lastSet[0].insertId !== undefined) {
-              insertId = lastSet[0].insertId;
-            }
-            rows = result.recordsets[0] || [];
-          } else {
-            rows = result.recordset || [];
-          }
-        } else if (result.recordset) {
-          rows = result.recordset;
-        }
-
-        const affectedRows = (result.rowsAffected && result.rowsAffected.length > 0)
-          ? result.rowsAffected.reduce((a, b) => a + b, 0)
-          : 0;
-
-        const meta = {
-          insertId: insertId || (result.recordset?.[0]?.insertId ?? 0),
-          affectedRows,
-          rowsAffected: result.rowsAffected,
-        };
-
-        return [rows, meta];
-      } catch (err) {
-        console.error('MSSQL Transaction Query Error:', err.message);
-        console.error('Failed Query:', finalSql);
-        console.error('Parameters:', params);
-        throw err;
-      }
+      return executeRequest(request, sqlText, params, 'MSSQL Transaction Query Error');
     },
 
     async commit() {
