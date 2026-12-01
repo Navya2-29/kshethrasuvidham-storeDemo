@@ -12,6 +12,8 @@ export interface Product {
   unit: string;
   category: number;
   cid: number;
+  supplier_id?: number | null;
+  supplier_name?: string;
   min_qty: number;
   max_qty: number;
   cost_price: number;
@@ -42,6 +44,7 @@ export interface Product {
   unit: string;
 
   category: number;
+  supplier_id?: number | null;
 
   min_qty: number;
   max_qty: number;

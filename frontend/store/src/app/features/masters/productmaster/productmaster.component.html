@@ -97,6 +97,17 @@
             </div>
           </div>
 
+          <!-- 6. Supplier -->
+          <div class="form-group">
+            <label class="form-label" for="supplier_id">Supplier</label>
+            <select id="supplier_id" class="form-select" formControlName="supplier_id">
+              <option [ngValue]="null">Default Supplier</option>
+              <option *ngFor="let sup of suppliers" [ngValue]="sup.id">
+                {{ sup.supplier_name }}
+              </option>
+            </select>
+          </div>
+
           <!-- 6. Hsn code -->
           <div class="form-group">
             <label class="form-label" for="hsn_code">Hsn code</label>
@@ -416,6 +427,16 @@
             </th>
             <td mat-cell *matCellDef="let element" class="td-category">
               {{ element.category }}
+            </td>
+          </ng-container>
+
+          <!-- 5. Supplier -->
+          <ng-container matColumnDef="Supplier">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header class="th-supplier">
+              Supplier
+            </th>
+            <td mat-cell *matCellDef="let element" class="td-supplier">
+              {{ element.supplier_name || 'Default Supplier' }}
             </td>
           </ng-container>
 

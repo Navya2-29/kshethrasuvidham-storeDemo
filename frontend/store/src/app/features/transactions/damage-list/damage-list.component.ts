@@ -25,6 +25,8 @@ export interface DamageRecord {
   product_id: number;
   product_name?: string;
   product_code?: string;
+  supplier_id?: number | null;
+  supplier_name?: string;
   unit?: string;
   department_id?: number | null;
   dept_name?: string;
@@ -80,6 +82,7 @@ export class DamageListComponent implements OnInit, OnDestroy {
     'index',
     'damage_no',
     'product',
+    'supplier',
     'department',
     'damaged_qty',
     'damage_type',
@@ -262,6 +265,7 @@ export class DamageListComponent implements OnInit, OnDestroy {
         const dNo = (r.damage_no || '').toLowerCase();
         const pName = (r.product_name || '').toLowerCase();
         const pCode = (r.product_code || '').toLowerCase();
+        const sup = (r.supplier_name || 'Default Supplier').toLowerCase();
         const dept = (r.dept_name || 'Main Store').toLowerCase();
         const reason = (r.damage_type || '').toLowerCase();
         const rem = (r.remarks || '').toLowerCase();
@@ -271,6 +275,7 @@ export class DamageListComponent implements OnInit, OnDestroy {
           dNo.includes(query) ||
           pName.includes(query) ||
           pCode.includes(query) ||
+          sup.includes(query) ||
           dept.includes(query) ||
           reason.includes(query) ||
           rem.includes(query) ||
@@ -427,6 +432,7 @@ export class DamageListComponent implements OnInit, OnDestroy {
     const payload = {
       damage_no: localDamageNo,
       product_id: product.id,
+      supplier_id: product.supplier_id ?? null,
       department_id: this.formDepartmentId || null,
       damaged_qty: qty,
       damage_type: this.formDamageType,
@@ -441,6 +447,8 @@ export class DamageListComponent implements OnInit, OnDestroy {
       product_id: product.id,
       product_name: product.product_name,
       product_code: product.product_code,
+      supplier_id: product.supplier_id ?? null,
+      supplier_name: product.supplier_name || 'Default Supplier',
       unit: product.unit || 'Nos',
       department_id: this.formDepartmentId || null,
       dept_name: dept?.dept_name || 'Main Store',
@@ -586,6 +594,7 @@ export class DamageListComponent implements OnInit, OnDestroy {
             <div>
               <div class="meta-row"><span class="meta-label">Damage No:</span> <span class="meta-value">${record.damage_no}</span></div>
               <div class="meta-row"><span class="meta-label">Date:</span> <span class="meta-value">${damageDate}</span></div>
+              <div class="meta-row"><span class="meta-label">Supplier:</span> <span class="meta-value">${record.supplier_name || 'Default Supplier'}</span></div>
               <div class="meta-row"><span class="meta-label">Department:</span> <span class="meta-value">${record.dept_name || 'Main Store'}</span></div>
             </div>
             <div>

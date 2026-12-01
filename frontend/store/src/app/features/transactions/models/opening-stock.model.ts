@@ -5,6 +5,9 @@ export interface OpeningStock {
   product_code: string;
   product_name: string;
 
+  supplier_id?: number | null;
+  supplier_name?: string;
+
   author_id?: number;
   publisher_id?: number;
   author_name?: string;

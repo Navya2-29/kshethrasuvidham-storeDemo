@@ -155,6 +155,14 @@
         </td>
       </ng-container>
 
+      <!-- Supplier Column -->
+      <ng-container matColumnDef="supplier">
+        <th mat-header-cell *matHeaderCellDef>Supplier</th>
+        <td mat-cell *matCellDef="let element">
+          <span class="dept-badge">{{ element.supplier_name || 'Default Supplier' }}</span>
+        </td>
+      </ng-container>
+
       <!-- Department Column -->
       <ng-container matColumnDef="department">
         <th mat-header-cell *matHeaderCellDef>Department</th>
@@ -328,6 +336,10 @@
                 <span class="info-val font-bold text-success">{{ getProductStock(selectedProduct) }} {{ selectedProduct.unit || 'Nos' }}</span>
               </div>
               <div class="stock-info-item">
+                <span class="info-label">Supplier:</span>
+                <span class="info-val font-bold">{{ selectedProduct.supplier_name || 'Default Supplier' }}</span>
+              </div>
+              <div class="stock-info-item">
                 <span class="info-label">Unit Cost:</span>
                 <span class="info-val font-bold">₹{{ selectedProduct.cost_price || 0 }}</span>
               </div>
@@ -438,6 +450,10 @@
         <div class="detail-row">
           <span class="detail-label">Product Code</span>
           <span class="detail-value">{{ selectedRecord.product_code || 'N/A' }}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Supplier</span>
+          <span class="detail-value font-bold">{{ selectedRecord.supplier_name || 'Default Supplier' }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">Department</span>

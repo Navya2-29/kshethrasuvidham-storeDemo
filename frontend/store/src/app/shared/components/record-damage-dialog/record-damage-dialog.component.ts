@@ -10,6 +10,8 @@ export interface RecordDamageDialogData {
   productId: number;
   productName: string;
   productCode?: string;
+  supplierId?: number | null;
+  supplierName?: string;
   unit?: string;
   costPrice?: number;
   sellingPrice?: number;
@@ -111,6 +113,7 @@ export class RecordDamageDialogComponent implements OnInit {
     const payload = {
       damage_no: localDamageNo,
       product_id: this.data.productId,
+      supplier_id: this.data.supplierId ?? null,
       department_id: this.data.departmentId || null,
       damaged_qty: qty,
       damage_type: this.damageType,
@@ -125,6 +128,8 @@ export class RecordDamageDialogComponent implements OnInit {
       product_id: this.data.productId,
       product_name: this.data.productName,
       product_code: this.data.productCode || '',
+      supplier_id: this.data.supplierId ?? null,
+      supplier_name: this.data.supplierName || 'Default Supplier',
       unit: this.data.unit || 'Nos',
       department_id: this.data.departmentId || null,
       dept_name: this.data.departmentId ? 'Department' : 'Main Store',

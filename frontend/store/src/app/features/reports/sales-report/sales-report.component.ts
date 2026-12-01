@@ -245,7 +245,7 @@ export class SalesReportComponent implements OnInit, OnDestroy {
           receipt_date: s.receipt_date || s.created_at || '',
           payment_mode: s.payment_mode || 'Cash',
           discount_amount: Number(s.discount_amount || 0),
-          tax_amount: Number(s.gst_amount || 0),
+          tax_amount: Number(s.tax_amount ?? s.gst_amount ?? 0),
           total_amount: Number(s.bill_amount ?? s.total_amount ?? 0),
         };
       })

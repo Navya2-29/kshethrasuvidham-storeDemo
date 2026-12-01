@@ -136,6 +136,14 @@
         </td>
       </ng-container>
 
+      <!-- 4b. Supplier -->
+      <ng-container matColumnDef="supplier">
+        <th mat-header-cell *matHeaderCellDef>Supplier</th>
+        <td mat-cell *matCellDef="let row">
+          <span>{{ getSupplierNames(row) }}</span>
+        </td>
+      </ng-container>
+
       <!-- 5. Sale Date -->
       <ng-container matColumnDef="receipt_date">
         <th mat-header-cell *matHeaderCellDef class="th-date">Bill Date</th>
@@ -277,6 +285,10 @@
             <strong class="return-method-text">💳 {{ selectedSale.payment_return_method || selectedSale.payment_mode ||
               'Cash' }}</strong>
           </div>
+          <div>
+            <label>Supplier:</label>
+            <strong>{{ getSupplierNames(selectedSale) }}</strong>
+          </div>
         </div>
 
         <!-- Reason Banner -->
@@ -297,6 +309,7 @@
               <tr>
                 <th>#</th>
                 <th>Product Restored</th>
+                <th>Supplier</th>
                 <th class="text-center">Restored Qty</th>
                 <th class="text-right">Rate</th>
                 <th class="text-right">Amount</th>
@@ -309,6 +322,7 @@
                   <b>{{ it.product_name }}</b>
                   <small class="item-code" *ngIf="it.product_code">({{ it.product_code }})</small>
                 </td>
+                <td>{{ it.supplier_name || getSupplierNames(selectedSale) }}</td>
                 <td class="text-center">
                   <span class="restored-qty-badge">+ {{ it.qty }} {{ it.unit || 'Nos' }}</span>
                 </td>
@@ -316,7 +330,7 @@
                 <td class="text-right number">₹ {{ it.amount | number:'1.2-2' }}</td>
               </tr>
               <tr *ngIf="!saleItems?.length">
-                <td colspan="5" class="no-items-data">No product breakdown available for this bill</td>
+                <td colspan="6" class="no-items-data">No product breakdown available for this bill</td>
               </tr>
             </tbody>
           </table>

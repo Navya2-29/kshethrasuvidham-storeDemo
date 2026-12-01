@@ -6,6 +6,9 @@
   <p *ngIf="data.type !== 'sale'">
     You're about to cancel invoice <b>{{ data.invoice_no }}</b>. This will reverse the stock it added.
   </p>
+  <p *ngIf="data.supplier_name">
+    Supplier: <b>{{ data.supplier_name }}</b>
+  </p>
 
   <div class="field-box" *ngIf="data.type === 'sale'">
     <label>Payment Return Via Method:</label>

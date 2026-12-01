@@ -41,13 +41,26 @@
             <select id="product_id" class="form-control form-select" formControlName="product_id"
               (change)="onProductChange($event)">
               <option value="">Select Product</option>
-              <option *ngFor="let p of products" [value]="p.id">
+              <option *ngFor="let p of filteredProducts" [value]="p.id">
                 {{ p.product_code }} - {{ p.product_name }}
               </option>
             </select>
             <div class="error-msg" *ngIf="f.product_id.touched && f.product_id.invalid">
               Product is required
             </div>
+          </div>
+
+          <!-- Supplier -->
+          <div class="form-group">
+            <label class="form-label" for="supplier_id">Supplier</label>
+            <select id="supplier_id" class="form-control form-select" formControlName="supplier_id"
+              (change)="onSupplierChange()">
+              <option *ngIf="!selectedProduct" [ngValue]="''">Select Supplier</option>
+              <option *ngIf="showTempleOption" [ngValue]="null">Temple</option>
+              <option *ngFor="let s of filteredSuppliers" [ngValue]="s.id">
+                {{ s.supplier_name }}
+              </option>
+            </select>
           </div>
 
           <!-- Author / Publisher (Book Store only) -->
@@ -196,6 +209,16 @@
               </th>
               <td mat-cell *matCellDef="let element" class="td-product">
                 {{ element.product_name }}
+              </td>
+            </ng-container>
+
+            <!-- Supplier -->
+            <ng-container matColumnDef="supplier_name">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header class="th-supplier">
+                Supplier
+              </th>
+              <td mat-cell *matCellDef="let element" class="td-supplier">
+                {{ element.supplier_name || 'Temple' }}
               </td>
             </ng-container>
 

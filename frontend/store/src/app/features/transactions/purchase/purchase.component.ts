@@ -517,6 +517,34 @@ export class PurchaseComponent implements OnInit, OnDestroy {
     return labels[field] || field;
   }
 
+  getProductsForRow(index: number): Product[] {
+    const supplierId = this.form.get('supplier_id')?.value;
+    const rowProductId = this.items.at(index)?.get('product_id')?.value;
+
+    if (!supplierId) {
+      return this.products;
+    }
+
+    return this.products.filter(
+      (p) =>
+        Number(p.supplier_id) === Number(supplierId) ||
+        (this.isEditMode && !!rowProductId && p.id == rowProductId),
+    );
+  }
+
+  private clearMismatchedRowProducts(supplierId: any): void {
+    this.items.controls.forEach((row, index) => {
+      const prodId = row.get('product_id')?.value;
+      if (!prodId) return;
+      const prod = this.products.find((p) => p.id == prodId);
+      if (!prod || (supplierId && Number(prod.supplier_id) !== Number(supplierId))) {
+        row.patchValue({ product_id: '' }, { emitEvent: false });
+        this.applyRowAuthorPublisher(index, null);
+        this.applyPricingFromProduct(index, null);
+      }
+    });
+  }
+
   onSupplierCodeChange() {
     const raw = this.form.get('supplier_code')?.value;
     const code = raw ? raw.toString().trim().toLowerCase() : '';
@@ -538,6 +566,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
         { supplier_id: exactMatch.id },
         { emitEvent: false },
       );
+      this.clearMismatchedRowProducts(exactMatch.id);
     }
   }
 
@@ -549,7 +578,10 @@ export class PurchaseComponent implements OnInit, OnDestroy {
         { supplier_code: supplier.supplier_code || '' },
         { emitEvent: false }
       );
+    } else {
+      this.form.patchValue({ supplier_code: '' }, { emitEvent: false });
     }
+    this.clearMismatchedRowProducts(selectedId);
   }
 
   canAddNewItem(): boolean {

@@ -8,6 +8,7 @@ export interface CancelDialogData {
   type?: 'sale' | 'purchase';
   title?: string;
   payment_mode?: string;
+  supplier_name?: string;
 }
 
 @Component({

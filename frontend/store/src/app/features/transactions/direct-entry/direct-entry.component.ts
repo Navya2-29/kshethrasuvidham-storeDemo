@@ -51,14 +51,19 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
   ========================================== */
 
   products: Product[] = [];
+  filteredProducts: Product[] = [];
+  suppliers: any[] = [];
+  filteredSuppliers: any[] = [];
+  showTempleOption = true;
+  lockedBy: 'product' | 'supplier' | null = null;
   entries: any[] = [];
 
   dataSource = new MatTableDataSource<any>();
 
   get displayedColumns(): string[] {
     return this.isBookstore
-      ? ['index', 'product_code', 'product_name', 'author_name', 'publisher_name', 'qty', 'entry_date', 'action']
-      : ['index', 'product_code', 'product_name', 'qty', 'entry_date', 'action'];
+      ? ['index', 'product_code', 'product_name', 'supplier_name', 'author_name', 'publisher_name', 'qty', 'entry_date', 'action']
+      : ['index', 'product_code', 'product_name', 'supplier_name', 'qty', 'entry_date', 'action'];
   }
 
   @ViewChild(MatPaginator)
@@ -100,6 +105,8 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
 
     product_id: this.fb.control<number | null>(null, Validators.required),
 
+    supplier_id: this.fb.control<number | string | null>(''),
+
     author_id: this.fb.control<number | null>(null, [this.requiredForBookstore('authors')]),
     publisher_id: this.fb.control<number | null>(null, [this.requiredForBookstore('publishers')]),
 
@@ -121,7 +128,7 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
     private masterService: MasterService,
     private authState: AuthStateService,
     private settingsStore: SettingstoreService,
-  ) {}
+  ) { }
 
   /* ==========================================
      INIT
@@ -129,6 +136,7 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadProducts();
+    this.loadSuppliers();
     this.loadEntries();
 
     this.settingsStore.settings$
@@ -144,15 +152,48 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
     return (list || []).map((item) => item[key]).filter(Boolean).join(', ');
   }
 
-  /** Auto-select when the product has exactly one author/publisher; otherwise
-   *  leave blank so the user must pick one (Book Store products can have several). */
+  private syncSupplierListForProduct(product: Product | null): void {
+    if (!product) {
+      this.filteredSuppliers = [...this.suppliers];
+      this.showTempleOption = true;
+      return;
+    }
+
+    const allocSupId = product.supplier_id != null ? Number(product.supplier_id) : null;
+    if (allocSupId === null) {
+      this.filteredSuppliers = [];
+      this.showTempleOption = true;
+    } else {
+      this.filteredSuppliers = this.suppliers.filter((s) => Number(s.id) === allocSupId);
+      this.showTempleOption = false;
+    }
+  }
+
+  /** Auto-select product defaults (supplier, single author/publisher); leave
+   *  multiple author/publisher choices blank so the user picks one. */
   private applyProductAuthorPublisher(product: Product | null): void {
     this.selectedProduct = product;
 
+    const supplierId = product
+      ? (product.supplier_id != null ? Number(product.supplier_id) : null)
+      : (this.lockedBy === 'supplier' ? this.f.supplier_id.value : '');
     const authorId = product?.authors?.length === 1 ? product.authors[0].id : null;
     const publisherId = product?.publishers?.length === 1 ? product.publishers[0].id : null;
 
-    this.directForm.patchValue({ author_id: authorId, publisher_id: publisherId });
+    if (product && this.lockedBy !== 'supplier') {
+      this.lockedBy = 'product';
+      this.syncSupplierListForProduct(product);
+    } else if (!product && this.lockedBy === 'product') {
+      this.lockedBy = null;
+      this.filteredProducts = [...this.products];
+      this.syncSupplierListForProduct(null);
+    }
+
+    this.directForm.patchValue({
+      supplier_id: supplierId,
+      author_id: authorId,
+      publisher_id: publisherId,
+    });
   }
 
   ngOnDestroy(): void {
@@ -195,6 +236,25 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (res: Product[]) => {
           this.products = res || [];
+          if (this.lockedBy !== 'supplier') {
+            this.filteredProducts = [...this.products];
+          }
+        },
+      });
+  }
+
+  loadSuppliers(): void {
+    this.masterService
+      .getSuppliers()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res: any[]) => {
+          this.suppliers = Array.isArray(res) ? res : [];
+          if (this.lockedBy === 'product' && this.selectedProduct) {
+            this.syncSupplierListForProduct(this.selectedProduct);
+          } else {
+            this.filteredSuppliers = [...this.suppliers];
+          }
         },
       });
   }
@@ -244,7 +304,8 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const product = this.products.find(
+    const searchPool = this.lockedBy === 'supplier' ? this.filteredProducts : this.products;
+    const product = searchPool.find(
       (p) => p.product_code?.toLowerCase().trim() === code,
     );
 
@@ -273,6 +334,15 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
   onProductChange(event: any): void {
     const id = Number(event.target.value);
 
+    if (!id) {
+      this.applyProductAuthorPublisher(null);
+      this.directForm.patchValue({
+        product_code: '',
+        cost_price: 0,
+      });
+      return;
+    }
+
     const product = this.products.find((p) => p.id === id);
 
     if (!product) return;
@@ -287,6 +357,45 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
     });
   }
 
+  onSupplierChange(): void {
+    const supVal = this.f.supplier_id.value;
+
+    if (supVal === '') {
+      this.lockedBy = null;
+      this.filteredProducts = [...this.products];
+      this.syncSupplierListForProduct(null);
+      this.selectedProduct = null;
+      this.directForm.patchValue({
+        product_code: '',
+        product_id: null,
+        author_id: null,
+        publisher_id: null,
+        cost_price: 0,
+      });
+      return;
+    }
+
+    this.lockedBy = 'supplier';
+    this.filteredSuppliers = [...this.suppliers];
+    this.showTempleOption = true;
+    this.filteredProducts = this.products.filter((p) =>
+      supVal === null ? p.supplier_id == null : Number(p.supplier_id) === Number(supVal),
+    );
+
+    const currentPid = Number(this.f.product_id.value);
+    const stillMatches = currentPid && this.filteredProducts.some((p) => p.id === currentPid);
+    if (!stillMatches) {
+      this.selectedProduct = null;
+      this.directForm.patchValue({
+        product_code: '',
+        product_id: null,
+        author_id: null,
+        publisher_id: null,
+        cost_price: 0,
+      });
+    }
+  }
+
   /* ==========================================
      SAVE / UPDATE
   ========================================== */
@@ -297,7 +406,11 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const payload = this.directForm.getRawValue();
+    const raw = this.directForm.getRawValue();
+    const payload: any = {
+      ...raw,
+      supplier_id: raw.supplier_id ? Number(raw.supplier_id) : null,
+    };
 
     this.isSaving = true;
 
@@ -322,7 +435,7 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
         });
     } else {
 
-    /* UPDATE */
+      /* UPDATE */
       payload.updated_by = this.authState.user()?.id || null;
 
       this.masterService
@@ -352,11 +465,22 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
     this.buttonText = 'Update';
 
     this.selectedProduct = this.products.find((p) => p.id === row.product_id) || null;
+    this.lockedBy = 'product';
+    this.filteredProducts = [...this.products];
+    this.syncSupplierListForProduct(this.selectedProduct);
+    if (row.supplier_id == null) {
+      this.showTempleOption = true;
+    } else if (!this.filteredSuppliers.some((s) => Number(s.id) === Number(row.supplier_id))) {
+      const extra = this.suppliers.find((s) => Number(s.id) === Number(row.supplier_id));
+      if (extra) this.filteredSuppliers = [...this.filteredSuppliers, extra];
+    }
 
     this.directForm.patchValue({
       product_code: row.product_code,
 
       product_id: row.product_id,
+
+      supplier_id: row.supplier_id != null ? Number(row.supplier_id) : null,
 
       author_id: row.author_id,
       publisher_id: row.publisher_id,
@@ -430,11 +554,16 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
     this.editId = null;
     this.buttonText = 'Save';
     this.selectedProduct = null;
+    this.lockedBy = null;
+    this.filteredProducts = [...this.products];
+    this.filteredSuppliers = [...this.suppliers];
+    this.showTempleOption = true;
     this.f.product_code.enable();
     this.f.product_id.enable();
     this.directForm.reset({
       product_code: '',
       product_id: null,
+      supplier_id: '',
       author_id: null,
       publisher_id: null,
       qty: 1,

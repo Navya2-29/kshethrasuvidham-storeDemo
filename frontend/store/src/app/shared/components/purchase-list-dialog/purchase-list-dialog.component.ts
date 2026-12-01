@@ -115,7 +115,11 @@ export class PurchaseListDialogComponent {
   onCancel(row: any) {
     const ref = this.dialog.open(CancelReasonDialogComponent, {
       width: '420px',
-      data: { invoice_no: row.invoice_no, type: 'purchase' },
+      data: {
+        invoice_no: row.invoice_no,
+        type: 'purchase',
+        supplier_name: row.supplier_name || 'Default Supplier',
+      },
     });
 
     ref.afterClosed().subscribe((result: any) => {

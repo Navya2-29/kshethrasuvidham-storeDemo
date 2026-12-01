@@ -123,7 +123,7 @@
         <th mat-header-cell *matHeaderCellDef class="th-supplier">Supplier</th>
         <td mat-cell *matCellDef="let row" class="td-supplier">
           <div class="supplier-info">
-            <span class="sup-name">{{ row.supplier_name || 'General Supplier' }}</span>
+            <span class="sup-name">{{ row.supplier_name || 'Default Supplier' }}</span>
             <small class="sup-mobile" *ngIf="row.supplier_mobile">{{ row.supplier_mobile }}</small>
           </div>
         </td>
@@ -257,7 +257,7 @@
           <div>
             <h3>Purchase Return Details: {{ selectedPurchase.invoice_no }}</h3>
             <span class="modal-sub">
-              Supplier: <b>{{ selectedPurchase.supplier_name }}</b> |
+              Supplier: <b>{{ selectedPurchase.supplier_name || 'Default Supplier' }}</b> |
               Date: <b>{{ (selectedPurchase.receipt_date || selectedPurchase.invoice_date) | date:'dd-MM-yyyy' }}</b>
             </span>
           </div>
@@ -301,6 +301,7 @@
                 <th class="text-center">#</th>
                 <th>Product Code</th>
                 <th>Product Name</th>
+                <th>Supplier</th>
                 <th class="text-center">Qty Returned</th>
                 <th class="text-center">Free Qty</th>
                 <th class="text-center">Unit</th>
@@ -315,6 +316,7 @@
                 <td>
                   <span class="prod-item-name">{{ it.product_name || 'Product ' + (it.product_id || (idx + 1)) }}</span>
                 </td>
+                <td>{{ it.product_supplier_name || selectedPurchase.supplier_name || 'Default Supplier' }}</td>
                 <td class="text-center">
                   <span class="return-qty-badge">{{ it.qty }}</span>
                 </td>
@@ -324,7 +326,7 @@
                 <td class="text-right font-mono font-bold">{{ (it.amount || (it.qty * (it.cost_price || 0))) | number:'1.2-2' }}</td>
               </tr>
               <tr *ngIf="purchaseItems.length === 0">
-                <td colspan="8" class="text-center py-4 text-muted">
+                <td colspan="9" class="text-center py-4 text-muted">
                   No line items found for this purchase record.
                 </td>
               </tr>

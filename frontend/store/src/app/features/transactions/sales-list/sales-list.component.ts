@@ -456,6 +456,27 @@ export class SalesListComponent implements OnInit, OnDestroy {
     }
   }
 
+  private getSupplierLabel(sale: SaleSummary): string {
+    if (sale.items && sale.items.length > 0) {
+      const names = Array.from(
+        new Set(sale.items.map((it: any) => (it.supplier_name || 'Default Supplier').trim())),
+      );
+      if (names.length > 0) return names.join(', ');
+    }
+    if (sale['supplier_names']) {
+      const names = Array.from(
+        new Set(
+          String(sale['supplier_names'])
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        ),
+      );
+      if (names.length > 0) return names.join(', ');
+    }
+    return 'Default Supplier';
+  }
+
   // Cancel Sale & Immediately Restore Stock
   cancelSale(sale: SaleSummary): void {
     if (sale.status === 'CANCELLED') {
@@ -470,6 +491,7 @@ export class SalesListComponent implements OnInit, OnDestroy {
         type: 'sale',
         title: 'Cancel Sale Bill',
         payment_mode: sale.payment_mode || 'Cash',
+        supplier_name: this.getSupplierLabel(sale),
       },
     });
 

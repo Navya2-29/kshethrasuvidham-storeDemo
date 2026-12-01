@@ -148,7 +148,7 @@ export class PurchaseReturnListComponent implements OnInit, OnDestroy {
       if (p.status === 'CANCELLED' && p.invoice_no) {
         map.set(p.invoice_no.toUpperCase(), {
           ...p,
-          supplier_name: p.supplier_name || 'General Supplier',
+          supplier_name: p.supplier_name || 'Default Supplier',
           cancelled_by_name: p.cancelled_by_name || 'Admin',
         });
       }
@@ -176,7 +176,7 @@ export class PurchaseReturnListComponent implements OnInit, OnDestroy {
               ...(serverRec || {}),
               ...b,
               status: 'CANCELLED',
-              supplier_name: b.supplier_name || serverRec?.supplier_name || 'General Supplier',
+              supplier_name: b.supplier_name || serverRec?.supplier_name || 'Default Supplier',
               cancelled_by_name: b.cancelled_by_name || 'Admin',
             });
           }

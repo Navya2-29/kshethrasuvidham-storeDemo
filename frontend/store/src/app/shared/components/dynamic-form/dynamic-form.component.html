@@ -14,56 +14,32 @@
       <td>
         <ng-container *ngIf="controlMap[field.name] as ctrl">
           <!-- TEXT / EMAIL / NUMBER -->
-          <input
-            *ngIf="
+          <input *ngIf="
               field.type === 'text' ||
               field.type === 'email' ||
               field.type === 'number'
-            "
-            [type]="field.type"
-            [formControlName]="field.name"
-            [placeholder]="field.placeholder || ''"
+            " [type]="field.type" [formControlName]="field.name" [placeholder]="field.placeholder || ''"
             [attr.maxlength]="field.numbersOnly ? 10 : null"
-            [attr.autocomplete]="field.name === 'username' ? 'new-password' : 'off'"
-            [style.width]="field.width"
-            [readonly]="disabledMap[field.name] || loading"
-          />
+            [attr.autocomplete]="field.name === 'username' ? 'new-password' : 'off'" [style.width]="field.width"
+            [readonly]="disabledMap[field.name] || loading" />
 
           <!-- PASSWORD WITH TOGGLE -->
           <div *ngIf="field.type === 'password'" style="position: relative; display: inline-block;">
-            <input
-              [type]="showPassword[field.name] ? 'text' : 'password'"
-              [formControlName]="field.name"
-              [placeholder]="field.placeholder || ''"
-              autocomplete="new-password"
-              [style.width]="field.width"
-              [readonly]="disabledMap[field.name] || loading"
-              style="padding-right: 32px;"
-            />
-            <button
-              type="button"
-              (click)="togglePassword(field.name)"
+            <input [type]="showPassword[field.name] ? 'text' : 'password'" [formControlName]="field.name"
+              [placeholder]="field.placeholder || ''" autocomplete="new-password" [style.width]="field.width"
+              [readonly]="disabledMap[field.name] || loading" style="padding-right: 32px;" />
+            <button type="button" (click)="togglePassword(field.name)"
               style="position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 0; line-height: 1; font-size: 14px;"
-              [title]="showPassword[field.name] ? 'Hide password' : 'Show password'"
-            >
+              [title]="showPassword[field.name] ? 'Hide password' : 'Show password'">
               {{ showPassword[field.name] ? '👁️' : '🙈' }}
             </button>
           </div>
 
           <!-- DATE -->
-          <input
-            *ngIf="field.type === 'date'"
-            type="date"
-            [formControlName]="field.name"
-            [style.width]="field.width"
-          />
+          <input *ngIf="field.type === 'date'" type="date" [formControlName]="field.name" [style.width]="field.width" />
 
           <!-- DROPDOWN -->
-          <select
-            *ngIf="field.type === 'select'"
-            [formControlName]="field.name"
-            [style.width]="field.width"
-          >
+          <select *ngIf="field.type === 'select'" [formControlName]="field.name" [style.width]="field.width">
             <option value="">-- Select --</option>
             <option *ngFor="let opt of field.options" [value]="opt.value">
               {{ opt.label }}
@@ -71,33 +47,18 @@
           </select>
 
           <!-- TEXTAREA -->
-          <textarea
-            *ngIf="field.type === 'textarea'"
-            [formControlName]="field.name"
-            [style.width]="field.width"
-          ></textarea>
+          <textarea *ngIf="field.type === 'textarea'" [formControlName]="field.name"
+            [style.width]="field.width"></textarea>
 
           <!-- CHECKBOX -->
-          <input
-            *ngIf="field.type === 'checkbox'"
-            type="checkbox"
-            [formControlName]="field.name"
-            [disabled]="disabledMap[field.name] || loading"
-          />
+          <input *ngIf="field.type === 'checkbox'" type="checkbox" [formControlName]="field.name"
+            [disabled]="disabledMap[field.name] || loading" />
           <div *ngIf="field.type === 'file'" class="file-upload-wrapper">
-            <input
-              type="file"
-              accept="image/*"
-              (change)="onFileChange($event, field.name)"
-            />
+            <input type="file" accept="image/*" (change)="onFileChange($event, field.name)" />
           </div>
           <div *ngIf="previewUrls[field.name]" class="mt-2">
-            <img
-              [src]="previewUrls[field.name]"
-              width="120"
-              height="120"
-              style="object-fit: contain; border: 1px solid #ddd; padding: 4px"
-            />
+            <img [src]="previewUrls[field.name]" width="120" height="120"
+              style="object-fit: contain; border: 1px solid #ddd; padding: 4px" />
           </div>
           <!-- ERRORS -->
           <div *ngIf="ctrl.touched && ctrl.invalid" class="error">
@@ -130,20 +91,12 @@
 
   <!-- BUTTONS -->
   <div class="form-actions">
-    <button
-      type="submit"
-      [disabled]="form.invalid || loading"
-      class="btn btn-theme waves-effect waves-light mr-2"
-    >
+    <button type="submit" [disabled]="form.invalid || loading" class="btn btn-theme waves-effect waves-light mr-2">
       <i class="remixicon-save-2-fill mr-1"></i>
       {{ loading ? "Processing..." : editMode ? "Update" : "Save" }}
     </button>
 
-    <button
-      type="button"
-      class="btn btn-secondary waves-effect waves-light"
-      (click)="cancel.emit()"
-    >
+    <button type="button" class="btn btn-secondary waves-effect waves-light" (click)="cancel.emit()">
       Cancel
     </button>
   </div>

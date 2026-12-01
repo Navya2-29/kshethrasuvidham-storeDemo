@@ -61,6 +61,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
     'p-code',
     'product',
     'Category',
+    'Supplier',
     'Price',
     'Quantity',
     'action',
@@ -77,6 +78,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
   productForm!: FormGroup;
   products: Product[] = [];
   categories: Category[] = [];
+  suppliers: any[] = [];
   authors: any[] = [];
   publishers: any[] = [];
   editMode = false;
@@ -114,6 +116,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
       }
       if (property === 'product') return item.product_name;
       if (property === 'Category') return item.category as any;
+      if (property === 'Supplier') return item.supplier_name || 'Default Supplier';
       if (property === 'Quantity') return Number(item.current_stock ?? 0);
       return (item as any)[property];
     };
@@ -195,6 +198,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
 
         unit: ['', Validators.required],
         category: ['', Validators.required],
+        supplier_id: [null],
 
         min_qty: [0, [Validators.min(0)]],
         max_qty: [0, [Validators.min(0)]],
@@ -225,6 +229,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
     forkJoin({
       products: this.masterService.getProducts(),
       categories: this.masterService.getCategories(),
+      suppliers: this.masterService.getSuppliers(),
       authors: this.masterService.getAll(),
       publishers: this.masterService.getPublishers(),
     })
@@ -245,6 +250,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
           });
 
           this.categories = res.categories;
+          this.suppliers = res.suppliers || [];
           this.authors = res.authors;
           this.publishers = res.publishers;
 
@@ -334,6 +340,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
 
       unit: raw.unit,
       category: Number(raw.category),
+      supplier_id: raw.supplier_id ? Number(raw.supplier_id) : null,
 
       min_qty: Number(raw.min_qty || 0),
       max_qty: Number(raw.max_qty || 0),
@@ -410,6 +417,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
       product_nameml: product.product_nameml,
       unit: product.unit,
       category: product.cid ?? product.category,
+      supplier_id: product.supplier_id || null,
 
       min_qty: product.min_qty,
       max_qty: product.max_qty,
@@ -457,6 +465,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
   =================================================== */
   resetForm(): void {
     this.productForm.reset({
+      supplier_id: null,
       min_qty: 0,
       max_qty: 0,
       cost_price: 0,
@@ -523,6 +532,8 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
         productId: product.id,
         productName: product.product_name,
         productCode: product.product_code,
+        supplierId: product.supplier_id ?? null,
+        supplierName: product.supplier_name || 'Default Supplier',
         unit: product.unit || 'Nos',
         costPrice: product.cost_price || 0,
         sellingPrice: product.selling_price || 0,
@@ -652,6 +663,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
       'Product Name',
       'Regional Name',
       'Category',
+      'Supplier',
       'Unit',
       'Min Qty',
       'Max Qty',
@@ -678,6 +690,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
         p.product_name,
         p.product_nameml,
         p.category,
+        p.supplier_name || 'Default Supplier',
         p.unit,
         p.min_qty,
         p.max_qty,
@@ -712,7 +725,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
      FULL REPORT (active + inactive) - PDF / Excel
   =================================================== */
   private readonly reportHeaders = [
-    'Code', 'Name', 'Regional Name', 'Category', 'Unit',
+    'Code', 'Name', 'Regional Name', 'Category', 'Supplier', 'Unit',
     'Min Qty', 'Max Qty', 'Stock Qty', 'Cost', 'Selling', 'MRP', 'GST %',
     'HSN', 'Sale Item', 'Authors', 'Publishers', 'Status', 'Created By',
   ];
@@ -723,6 +736,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
       p.product_name,
       p.product_nameml,
       p.category as any,
+      p.supplier_name || 'Default Supplier',
       p.unit,
       p.min_qty,
       p.max_qty,

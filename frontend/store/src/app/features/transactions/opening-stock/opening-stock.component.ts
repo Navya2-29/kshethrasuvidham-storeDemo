@@ -46,14 +46,19 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
 
   get displayedColumns(): string[] {
     return this.isBookstore
-      ? ['index', 'product_code', 'product_name', 'author_name', 'publisher_name', 'qty', 'transaction_date', 'action']
-      : ['index', 'product_code', 'product_name', 'qty', 'transaction_date', 'action'];
+      ? ['index', 'product_code', 'product_name', 'supplier_name', 'author_name', 'publisher_name', 'qty', 'transaction_date', 'action']
+      : ['index', 'product_code', 'product_name', 'supplier_name', 'qty', 'transaction_date', 'action'];
   }
 
   dataSource = new MatTableDataSource<OpeningStock>();
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
   products: Product[] = [];
+  filteredProducts: Product[] = [];
+  suppliers: any[] = [];
+  filteredSuppliers: any[] = [];
+  showTempleOption = true;
+  lockedBy: 'product' | 'supplier' | null = null;
   isBookstore = false;
   selectedProduct: Product | null = null;
 
@@ -76,6 +81,7 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
   openingForm = this.fb.group({
     product_code: [''],
     product_id: ['', Validators.required],
+    supplier_id: this.fb.control<number | string | null>(''),
     author_id: this.fb.control<number | null>(null, [this.requiredForBookstore('authors')]),
     publisher_id: this.fb.control<number | null>(null, [this.requiredForBookstore('publishers')]),
     qty: ['1', Validators.required],
@@ -86,15 +92,48 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
     updated_by: [null],
   });
 
-  /** Auto-select when the product has exactly one author/publisher; otherwise
-   *  leave blank so the user must pick one (Book Store products can have several). */
+  private syncSupplierListForProduct(product: Product | null): void {
+    if (!product) {
+      this.filteredSuppliers = [...this.suppliers];
+      this.showTempleOption = true;
+      return;
+    }
+
+    const allocSupId = product.supplier_id != null ? Number(product.supplier_id) : null;
+    if (allocSupId === null) {
+      this.filteredSuppliers = [];
+      this.showTempleOption = true;
+    } else {
+      this.filteredSuppliers = this.suppliers.filter((s) => Number(s.id) === allocSupId);
+      this.showTempleOption = false;
+    }
+  }
+
+  /** Auto-select product defaults (supplier, single author/publisher); leave
+   *  multiple author/publisher choices blank so the user picks one. */
   private applyProductAuthorPublisher(product: Product | null): void {
     this.selectedProduct = product;
 
+    const supplierId = product
+      ? (product.supplier_id != null ? Number(product.supplier_id) : null)
+      : (this.lockedBy === 'supplier' ? this.f.supplier_id.value : '');
     const authorId = product?.authors?.length === 1 ? product.authors[0].id : null;
     const publisherId = product?.publishers?.length === 1 ? product.publishers[0].id : null;
 
-    this.openingForm.patchValue({ author_id: authorId, publisher_id: publisherId });
+    if (product && this.lockedBy !== 'supplier') {
+      this.lockedBy = 'product';
+      this.syncSupplierListForProduct(product);
+    } else if (!product && this.lockedBy === 'product') {
+      this.lockedBy = null;
+      this.filteredProducts = [...this.products];
+      this.syncSupplierListForProduct(null);
+    }
+
+    this.openingForm.patchValue({
+      supplier_id: supplierId,
+      author_id: authorId,
+      publisher_id: publisherId,
+    });
   }
 
   getTodayDate(): string {
@@ -113,11 +152,12 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
 
     if (!code) {
       this.applyProductAuthorPublisher(null);
-      this.openingForm.patchValue({ product_id: '' });
+      this.openingForm.patchValue({ product_id: '', cost_price: 0 });
       return;
     }
 
-    const product = this.products.find(
+    const searchPool = this.lockedBy === 'supplier' ? this.filteredProducts : this.products;
+    const product = searchPool.find(
       (p) => p.product_code?.toLowerCase() === code.toLowerCase(),
     );
 
@@ -143,7 +183,29 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res: Product[]) => {
-          this.products = res;
+          this.products = res || [];
+          if (this.lockedBy !== 'supplier') {
+            this.filteredProducts = [...this.products];
+          }
+        },
+        error: (err) => {
+          console.error(err);
+        },
+      });
+  }
+
+  loadSuppliers() {
+    this.masterService
+      .getSuppliers()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res: any[]) => {
+          this.suppliers = Array.isArray(res) ? res : [];
+          if (this.lockedBy === 'product' && this.selectedProduct) {
+            this.syncSupplierListForProduct(this.selectedProduct);
+          } else {
+            this.filteredSuppliers = [...this.suppliers];
+          }
         },
         error: (err) => {
           console.error(err);
@@ -153,6 +215,7 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.loadProducts();
+    this.loadSuppliers();
     this.loadOpenings();
 
     this.settingsStore.settings$
@@ -169,6 +232,11 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
   }
   onProductChange(event: any) {
     const selectedId = Number(event.target.value);
+    if (!selectedId) {
+      this.applyProductAuthorPublisher(null);
+      this.openingForm.patchValue({ cost_price: 0, product_code: '' });
+      return;
+    }
     const selectedProduct = this.products.find((p) => p.id === selectedId);
     this.applyProductAuthorPublisher(selectedProduct || null);
 
@@ -182,14 +250,55 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
     }
   }
 
+  onSupplierChange(): void {
+    const supVal = this.f.supplier_id.value;
+
+    if (supVal === '') {
+      this.lockedBy = null;
+      this.filteredProducts = [...this.products];
+      this.syncSupplierListForProduct(null);
+      this.selectedProduct = null;
+      this.openingForm.patchValue({
+        product_code: '',
+        product_id: '',
+        author_id: null,
+        publisher_id: null,
+        cost_price: 0,
+      });
+      return;
+    }
+
+    this.lockedBy = 'supplier';
+    this.filteredSuppliers = [...this.suppliers];
+    this.showTempleOption = true;
+    this.filteredProducts = this.products.filter((p) =>
+      supVal === null ? p.supplier_id == null : Number(p.supplier_id) === Number(supVal),
+    );
+
+    const currentPid = Number(this.f.product_id.value);
+    const stillMatches = currentPid && this.filteredProducts.some((p) => p.id === currentPid);
+    if (!stillMatches) {
+      this.selectedProduct = null;
+      this.openingForm.patchValue({
+        product_code: '',
+        product_id: '',
+        author_id: null,
+        publisher_id: null,
+        cost_price: 0,
+      });
+    }
+  }
+
   onSubmit(): void {
     if (this.openingForm.invalid || this.isSaving) {
       this.openingForm.markAllAsTouched();
       return;
     }
 
-    const payload = {
-      ...this.openingForm.value,
+    const raw = this.openingForm.value;
+    const payload: any = {
+      ...raw,
+      supplier_id: raw.supplier_id ? Number(raw.supplier_id) : null,
     };
 
     this.isSaving = true;
@@ -264,9 +373,14 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
     this.editId = null;
     this.buttonText = 'Save';
     this.selectedProduct = null;
+    this.lockedBy = null;
+    this.filteredProducts = [...this.products];
+    this.filteredSuppliers = [...this.suppliers];
+    this.showTempleOption = true;
     this.openingForm.reset({
       product_code: '',
       product_id: '',
+      supplier_id: '',
       author_id: null,
       publisher_id: null,
       qty: '1',
@@ -278,11 +392,22 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
 
   editRow(row: any): void {
     this.editId = row.id;
+    this.buttonText = 'Update';
     this.selectedProduct = this.products.find((p) => p.id === row.product_id) || null;
+    this.lockedBy = 'product';
+    this.filteredProducts = [...this.products];
+    this.syncSupplierListForProduct(this.selectedProduct);
+    if (row.supplier_id == null) {
+      this.showTempleOption = true;
+    } else if (!this.filteredSuppliers.some((s) => Number(s.id) === Number(row.supplier_id))) {
+      const extra = this.suppliers.find((s) => Number(s.id) === Number(row.supplier_id));
+      if (extra) this.filteredSuppliers = [...this.filteredSuppliers, extra];
+    }
 
     this.openingForm.patchValue({
       product_code: row.product_code,
       product_id: row.product_id,
+      supplier_id: row.supplier_id != null ? Number(row.supplier_id) : null,
       author_id: row.author_id,
       publisher_id: row.publisher_id,
       qty: row.qty,

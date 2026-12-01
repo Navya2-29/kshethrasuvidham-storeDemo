@@ -472,7 +472,9 @@
 }
 
 .th-category,
-.td-category {
+.td-category,
+.th-supplier,
+.td-supplier {
   text-align: left !important;
   font-weight: 500;
   color: #1e293b;

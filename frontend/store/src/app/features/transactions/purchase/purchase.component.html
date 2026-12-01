@@ -93,7 +93,7 @@
               <select formControlName="product_id" (change)="onProductChange(i)">
                 <option value="">Select Product</option>
                 <option
-                  *ngFor="let p of products"
+                  *ngFor="let p of getProductsForRow(i)"
                   [value]="p.id"
                   [style.color]="isLowStock(p) ? '#dc2626' : null"
                 >

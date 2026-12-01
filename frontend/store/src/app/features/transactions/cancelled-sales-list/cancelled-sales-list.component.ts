@@ -50,6 +50,7 @@ export interface CancelledSaleRecord {
   created_at?: string;
   items?: any[];
   product_names?: string;
+  supplier_names?: string;
   [key: string]: any;
 }
 
@@ -90,6 +91,7 @@ export class CancelledSalesListComponent implements OnInit, OnDestroy {
     'invoice_no',
     'customer',
     'products',
+    'supplier',
     'receipt_date',
     'cancelled_at',
     'cancelled_by',
@@ -236,9 +238,11 @@ export class CancelledSalesListComponent implements OnInit, OnDestroy {
         const reason = (s.cancel_reason || '').toLowerCase();
         const method = (s.payment_return_method || '').toLowerCase();
         const prods = (s.product_names || '').toLowerCase();
+        const sups = this.getSupplierNames(s).toLowerCase();
         const itemsMatch = s.items?.some((it: any) =>
           it.product_name?.toLowerCase().includes(q) ||
-          it.product_code?.toLowerCase().includes(q),
+          it.product_code?.toLowerCase().includes(q) ||
+          (it.supplier_name || '').toLowerCase().includes(q),
         );
         return (
           inv.includes(q) ||
@@ -248,6 +252,7 @@ export class CancelledSalesListComponent implements OnInit, OnDestroy {
           reason.includes(q) ||
           method.includes(q) ||
           prods.includes(q) ||
+          sups.includes(q) ||
           itemsMatch
         );
       });
@@ -311,6 +316,27 @@ export class CancelledSalesListComponent implements OnInit, OnDestroy {
       return row.product_names;
     }
     return 'Click to view returned items';
+  }
+
+  getSupplierNames(row: CancelledSaleRecord): string {
+    if (row?.items && row.items.length > 0) {
+      const names = Array.from(
+        new Set(row.items.map((it: any) => (it.supplier_name || 'Default Supplier').trim())),
+      );
+      if (names.length > 0) return names.join(', ');
+    }
+    if (row?.supplier_names) {
+      const names = Array.from(
+        new Set(
+          String(row.supplier_names)
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        ),
+      );
+      if (names.length > 0) return names.join(', ');
+    }
+    return 'Default Supplier';
   }
 
   onSearchChange(): void {

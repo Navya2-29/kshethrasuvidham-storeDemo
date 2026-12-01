@@ -32,6 +32,10 @@
           {{ availableStock }} {{ data.unit || 'Nos' }}
         </span>
       </div>
+      <div class="cost-info">
+        <span class="stock-label">Supplier:</span>
+        <span class="stock-val font-bold">{{ data.supplierName || 'Default Supplier' }}</span>
+      </div>
       <div class="cost-info" *ngIf="data.costPrice">
         <span class="stock-label">Cost:</span>
         <span class="stock-val">₹{{ data.costPrice | number:'1.2-2' }}</span>
