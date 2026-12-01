@@ -10,6 +10,7 @@ async function ensureTable() {
         [id] INT IDENTITY(1,1) PRIMARY KEY,
         [damage_no] NVARCHAR(50) NOT NULL UNIQUE,
         [product_id] INT NOT NULL,
+        [supplier_id] INT DEFAULT NULL,
         [department_id] INT DEFAULT NULL,
         [damaged_qty] DECIMAL(10,2) NOT NULL,
         [cost_price] DECIMAL(10,2) DEFAULT 0,
@@ -23,6 +24,10 @@ async function ensureTable() {
       );
       CREATE NONCLUSTERED INDEX [idx_damage_prod] ON [dbo].[damage_records] ([product_id]);
       CREATE NONCLUSTERED INDEX [idx_damage_dept] ON [dbo].[damage_records] ([department_id]);
+    END
+    ELSE IF COL_LENGTH('dbo.damage_records', 'supplier_id') IS NULL
+    BEGIN
+      ALTER TABLE [dbo].[damage_records] ADD [supplier_id] INT DEFAULT NULL;
     END
   `);
 }
@@ -52,6 +57,8 @@ exports.getAllDamageRecords = async (req, res) => {
     const [rows] = await db.query(`
       SELECT
         dr.*,
+        COALESCE(dr.supplier_id, p.supplier_id) AS supplier_id,
+        COALESCE(NULLIF(sup.supplier_name, ''), 'Default Supplier') AS supplier_name,
         p.product_name,
         p.product_code,
         p.unit,
@@ -59,6 +66,7 @@ exports.getAllDamageRecords = async (req, res) => {
         u.username AS reported_by_name
       FROM damage_records dr
       LEFT JOIN products p ON dr.product_id = p.id
+      LEFT JOIN suppliers sup ON COALESCE(dr.supplier_id, p.supplier_id) = sup.id
       LEFT JOIN departments d ON dr.department_id = d.id
       LEFT JOIN users u ON dr.created_by = u.id
       ORDER BY dr.id DESC
@@ -79,6 +87,7 @@ exports.createDamageRecord = async (req, res) => {
 
     const {
       product_id,
+      supplier_id,
       department_id,
       damaged_qty,
       damage_type,
@@ -94,9 +103,14 @@ exports.createDamageRecord = async (req, res) => {
 
     await conn.beginTransaction();
 
-    // 1. Fetch product prices
+    // 1. Fetch product prices and allocated supplier
     const [[product]] = await conn.query(
-      `SELECT id, product_code, product_name, cost_price, selling_price, unit FROM products WHERE id = ?`,
+      `SELECT p.id, p.product_code, p.product_name, p.supplier_id,
+              COALESCE(NULLIF(s.supplier_name, ''), 'Default Supplier') AS supplier_name,
+              p.cost_price, p.selling_price, p.unit
+       FROM products p
+       LEFT JOIN suppliers s ON p.supplier_id = s.id
+       WHERE p.id = ?`,
       [product_id]
     );
 
@@ -132,16 +146,31 @@ exports.createDamageRecord = async (req, res) => {
     const damageNo = await generateDamageNo();
     const entryDate = damage_date || new Date().toISOString().split("T")[0];
 
+    const allocatedSupplierId =
+      supplier_id !== undefined && supplier_id !== null && supplier_id !== ""
+        ? Number(supplier_id)
+        : product.supplier_id || null;
+
+    let allocatedSupplierName = product.supplier_name || "Default Supplier";
+    if (allocatedSupplierId && allocatedSupplierId !== product.supplier_id) {
+      const [[supRow]] = await conn.query(
+        `SELECT supplier_name FROM suppliers WHERE id = ?`,
+        [allocatedSupplierId]
+      );
+      allocatedSupplierName = supRow?.supplier_name || "Default Supplier";
+    }
+
     // 2. Insert into damage_records
     const [result] = await conn.query(
       `INSERT INTO damage_records (
-        damage_no, product_id, department_id, damaged_qty,
+        damage_no, product_id, supplier_id, department_id, damaged_qty,
         cost_price, selling_price, total_loss, damage_type,
         damage_date, remarks, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         damageNo,
         product_id,
+        allocatedSupplierId,
         department_id || null,
         qty,
         costPrice,
@@ -201,6 +230,8 @@ exports.createDamageRecord = async (req, res) => {
         product_id,
         product_name: product.product_name,
         product_code: product.product_code,
+        supplier_id: allocatedSupplierId,
+        supplier_name: allocatedSupplierName,
         department_id,
         damaged_qty: qty,
         cost_price: costPrice,

@@ -15,7 +15,7 @@ exports.getPurchaseReport = async (req, res) => {
         ph.order_no,
         ph.invoice_no,
         ph.supplier_id,
-        s.supplier_name,
+        COALESCE(NULLIF(s.supplier_name, ''), 'Default Supplier') AS supplier_name,
         s.mobile_number AS supplier_mobile,
         ph.invoice_date,
         ph.receipt_date,
@@ -138,7 +138,7 @@ exports.getPurchaseReturnReport = async (req, res) => {
         ph.order_no,
         ph.invoice_no,
         ph.supplier_id,
-        s.supplier_name,
+        COALESCE(NULLIF(s.supplier_name, ''), 'Default Supplier') AS supplier_name,
         s.mobile_number AS supplier_mobile,
         ph.invoice_date,
         ph.receipt_date,
@@ -223,7 +223,7 @@ exports.getProductWisePurchaseReport = async (req, res) => {
       SELECT 
         ph.invoice_no,
         ph.invoice_date,
-        s.supplier_name,
+        COALESCE(NULLIF(s.supplier_name, ''), 'Default Supplier') AS supplier_name,
         p.product_code,
         p.product_name,
         pi.qty,
@@ -235,7 +235,7 @@ exports.getProductWisePurchaseReport = async (req, res) => {
         pi.amount
       FROM purchase_items pi
       JOIN purchase_header ph ON pi.purchase_id = ph.id
-      JOIN suppliers s ON ph.supplier_id = s.id
+      LEFT JOIN suppliers s ON ph.supplier_id = s.id
       LEFT JOIN products p ON pi.product_id = p.id
       WHERE (ph.status IS NULL OR ph.status != 'CANCELLED')
     `;

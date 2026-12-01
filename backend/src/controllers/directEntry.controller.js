@@ -35,9 +35,10 @@ exports.createDirectEntry = async (req, res) => {
     created_by
   } = req.body;
 
-  let { author_id, publisher_id } = req.body;
+  let { author_id, publisher_id, supplier_id } = req.body;
   author_id = author_id || null;
   publisher_id = publisher_id || null;
+  supplier_id = supplier_id ? Number(supplier_id) : null;
 
   if (!product_id || !qty || !entry_date) {
     return res.status(400).json({
@@ -66,6 +67,7 @@ exports.createDirectEntry = async (req, res) => {
     const [result] = await conn.query(`
       INSERT INTO direct_entry (
         product_id,
+        supplier_id,
         author_id,
         publisher_id,
         qty,
@@ -74,9 +76,10 @@ exports.createDirectEntry = async (req, res) => {
         remarks,
         created_by
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       product_id,
+      supplier_id,
       author_id,
       publisher_id,
       qty,
@@ -131,6 +134,8 @@ exports.getDirectEntries = async (req, res) => {
   SELECT
     d.id,
     d.product_id,
+    d.supplier_id,
+    COALESCE(NULLIF(sup.supplier_name, ''), 'Temple') AS supplier_name,
     d.author_id,
     d.publisher_id,
     d.qty,
@@ -146,6 +151,7 @@ exports.getDirectEntries = async (req, res) => {
   FROM direct_entry d
   INNER JOIN products p
     ON p.id = d.product_id
+  LEFT JOIN suppliers sup ON sup.id = d.supplier_id
   LEFT JOIN authors a ON a.id = d.author_id
   LEFT JOIN publishers pub ON pub.id = d.publisher_id
 
@@ -177,9 +183,11 @@ exports.updateDirectEntry = async (req, res) => {
     updated_by
   } = req.body;
 
-  let { author_id, publisher_id } = req.body;
+  let { author_id, publisher_id, supplier_id } = req.body;
   author_id = author_id || null;
   publisher_id = publisher_id || null;
+  const hasSupplierField = Object.prototype.hasOwnProperty.call(req.body, 'supplier_id');
+  supplier_id = supplier_id ? Number(supplier_id) : null;
 
   let conn;
 
@@ -189,7 +197,7 @@ exports.updateDirectEntry = async (req, res) => {
 
     /* OLD DATA */
     const [oldRows] = await conn.query(`
-      SELECT product_id, qty
+      SELECT product_id, supplier_id, qty
       FROM direct_entry
       WHERE id = ? AND is_deleted = 0
     `, [id]);
@@ -222,15 +230,18 @@ exports.updateDirectEntry = async (req, res) => {
     await conn.query(`
       UPDATE direct_entry
       SET
+        supplier_id = ?,
         author_id = ?,
         publisher_id = ?,
         qty = ?,
         cost_price = ?,
         entry_date = ?,
         remarks = ?,
-        updated_by = ?
+        updated_by = ?,
+        updated_at = GETDATE()
       WHERE id = ?
     `, [
+      hasSupplierField ? supplier_id : old.supplier_id,
       author_id,
       publisher_id,
       qty,
@@ -243,16 +254,21 @@ exports.updateDirectEntry = async (req, res) => {
 
     /* UPDATE STOCK */
     if (diff !== 0) {
-      await conn.query(`
-        UPDATE stock
-        SET qty = qty + ?
-        WHERE product_id = ?
-          AND location_type = 'MAIN_STORE'
-          AND location_id = 0
-      `, [
-        diff,
-        old.product_id
-      ]);
+      const [existingStock] = await conn.query(
+        `SELECT id FROM stock WHERE product_id = ? AND location_type = 'MAIN_STORE' AND location_id = 0`,
+        [old.product_id]
+      );
+      if (existingStock.length > 0) {
+        await conn.query(
+          `UPDATE stock SET qty = qty + ? WHERE id = ?`,
+          [diff, existingStock[0].id]
+        );
+      } else {
+        await conn.query(
+          `INSERT INTO stock (product_id, location_type, location_id, qty) VALUES (?, 'MAIN_STORE', 0, ?)`,
+          [old.product_id, Math.max(0, diff)]
+        );
+      }
 
       await mirrorToSoleDepartment(conn, old.product_id, diff);
     }

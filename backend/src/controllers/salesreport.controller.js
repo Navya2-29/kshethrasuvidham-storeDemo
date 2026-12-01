@@ -17,8 +17,20 @@ exports.getSalesReport = async (req, res) => {
         sh.receipt_date,
         COALESCE(sh.payment_mode, 'Cash') AS payment_mode,
         COALESCE(sh.discount_amount, 0) AS discount_amount,
+        COALESCE(sh.gst_amount, 0) AS gst_amount,
         COALESCE(sh.gst_amount, 0) AS tax_amount,
         COALESCE(sh.bill_amount, sh.total_amount, 0) AS total_amount,
+        (SELECT COUNT(*) FROM sales_items si WHERE si.sales_id = sh.id) AS total_items,
+        (SELECT STRING_AGG(
+           CONCAT(
+             COALESCE(NULLIF(si.product_name, ''), p.product_name),
+             IIF(si.qty > 1, CONCAT(' (x', CAST(CAST(si.qty AS INT) AS VARCHAR(20)), ')'), '')
+           ),
+           ', '
+         )
+         FROM sales_items si
+         LEFT JOIN products p ON si.product_id = p.id
+         WHERE si.sales_id = sh.id) AS product_names,
         CASE WHEN UPPER(COALESCE(sh.payment_mode, 'Cash')) LIKE '%CASH%' OR UPPER(sh.payment_mode) = 'CA' THEN COALESCE(sh.bill_amount, sh.total_amount, 0) ELSE 0 END AS cash_amount,
         CASE WHEN UPPER(sh.payment_mode) LIKE '%UPI%' OR UPPER(sh.payment_mode) = 'UP' THEN COALESCE(sh.bill_amount, sh.total_amount, 0) ELSE 0 END AS upi_amount,
         CASE WHEN UPPER(sh.payment_mode) LIKE '%CHEQUE%' OR UPPER(sh.payment_mode) LIKE '%CHQ%' OR UPPER(sh.payment_mode) = 'CH' THEN COALESCE(sh.bill_amount, sh.total_amount, 0) ELSE 0 END AS cheque_amount,

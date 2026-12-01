@@ -181,7 +181,7 @@ exports.getAllPurchases = async (req, res) => {
         ph.cancelled_by,
         ph.cancelled_at,
         u.username AS cancelled_by_name,
-        s.supplier_name,
+        COALESCE(NULLIF(s.supplier_name, ''), 'Default Supplier') AS supplier_name,
         s.mobile_number AS supplier_mobile,
         ph.created_by,
         u2.username AS created_by_name,
@@ -381,7 +381,11 @@ exports.cancelPurchase = async (req, res) => {
     await conn.beginTransaction();
 
     const [headerRows] = await conn.query(
-      `SELECT status FROM purchase_header WHERE id=?`,
+      `SELECT ph.status, ph.supplier_id,
+              COALESCE(NULLIF(s.supplier_name, ''), 'Default Supplier') AS supplier_name
+       FROM purchase_header ph
+       LEFT JOIN suppliers s ON ph.supplier_id = s.id
+       WHERE ph.id=?`,
       [id]
     );
 
@@ -425,7 +429,11 @@ exports.cancelPurchase = async (req, res) => {
 
     await conn.commit();
 
-    res.json({ message: "Purchase cancelled successfully" });
+    res.json({
+      message: "Purchase cancelled successfully",
+      supplier_id: headerRows[0].supplier_id ?? null,
+      supplier_name: headerRows[0].supplier_name || "Default Supplier",
+    });
   } catch (err) {
     await conn.rollback();
     console.error(err);
@@ -440,7 +448,7 @@ exports.getPurchaseById = async (req, res) => {
     const { id } = req.params;
 
     const [headerRows] = await db.query(
-      `SELECT ph.*, s.supplier_name, s.mobile_number AS supplier_mobile, u.username AS cancelled_by_name
+      `SELECT ph.*, COALESCE(NULLIF(s.supplier_name, ''), 'Default Supplier') AS supplier_name, s.mobile_number AS supplier_mobile, u.username AS cancelled_by_name
        FROM purchase_header ph
        LEFT JOIN suppliers s ON ph.supplier_id = s.id
        LEFT JOIN users u ON ph.cancelled_by = u.id
@@ -453,9 +461,13 @@ exports.getPurchaseById = async (req, res) => {
     }
 
     const [items] = await db.query(
-      `SELECT pi.*, p.product_name, p.product_code, a.author_name, pub.publisher_name
+      `SELECT pi.*, p.product_name, p.product_code,
+              p.supplier_id AS product_supplier_id,
+              COALESCE(NULLIF(sup_p.supplier_name, ''), 'Default Supplier') AS product_supplier_name,
+              a.author_name, pub.publisher_name
        FROM purchase_items pi
        LEFT JOIN products p ON pi.product_id = p.id
+       LEFT JOIN suppliers sup_p ON p.supplier_id = sup_p.id
        LEFT JOIN authors a ON a.id = pi.author_id
        LEFT JOIN publishers pub ON pub.id = pi.publisher_id
        WHERE pi.purchase_id = ?`,

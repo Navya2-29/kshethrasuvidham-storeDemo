@@ -1,7 +1,7 @@
 const db = require("../config/db.config");
 const { getSoleDepartmentId } = require("../utils/stockSync.util");
 
-// Ensure is_price_editable column exists in products table
+// Ensure is_price_editable and supplier_id columns exist in products table
 (async () => {
   try {
     const [cols] = await db.query(
@@ -10,6 +10,14 @@ const { getSoleDepartmentId } = require("../utils/stockSync.util");
     if (!cols || cols.length === 0) {
       await db.query(`ALTER TABLE [products] ADD [is_price_editable] BIT NOT NULL DEFAULT 0`);
       console.log("Added column is_price_editable to products table");
+    }
+
+    const [supCols] = await db.query(
+      `SELECT COLUMN_NAME AS [Field] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'products' AND COLUMN_NAME = 'supplier_id'`
+    );
+    if (!supCols || supCols.length === 0) {
+      await db.query(`ALTER TABLE [products] ADD [supplier_id] INT NULL`);
+      console.log("Added column supplier_id to products table");
     }
   } catch (err) {
     // Database connection or table not yet initialized
@@ -37,6 +45,7 @@ function validateProductInput(body, bookstore) {
   const unit = (body.unit || "").trim();
   const sale_item = (body.sale_item || "").trim();
   const category = Number(body.category);
+  const supplier_id = body.supplier_id ? Number(body.supplier_id) : null;
 
   const cost_price = Number(body.cost_price);
   const mrp = Number(body.mrp);
@@ -109,6 +118,7 @@ function validateProductInput(body, bookstore) {
       product_nameml,
       unit,
       category,
+      supplier_id,
       sale_item,
       is_price_editable,
       cost_price,
@@ -159,6 +169,8 @@ async function fetchProducts({ activeOnly }) {
        p.unit,
        c.category_name AS category,
        c.id AS cid,
+       p.supplier_id,
+       COALESCE(NULLIF(sup.supplier_name, ''), 'Default Supplier') AS supplier_name,
        a.author_name,
        a.id AS author_id,
        pub.publisher_name,
@@ -180,6 +192,7 @@ async function fetchProducts({ activeOnly }) {
        COALESCE(s.qty, 0) + COALESCE(s.free_qty, 0) - COALESCE(s.damaged_qty, 0) AS current_stock
 FROM products p
 JOIN categories c ON p.category_id = c.id
+LEFT JOIN suppliers sup ON p.supplier_id = sup.id
 LEFT JOIN authors a ON p.author_id = a.id
 LEFT JOIN publishers pub ON p.publisher_id = pub.id
 LEFT JOIN users u ON p.created_by = u.id
@@ -354,16 +367,17 @@ exports.createProduct = async (req, res) => {
 
       const [result] = await conn.query(
         `INSERT INTO products (
-          product_code, product_name, product_nameml, unit, category_id,
+          product_code, product_name, product_nameml, unit, category_id, supplier_id,
           author_id, publisher_id, min_qty, max_qty, cost_price, selling_price,
           mrp, gst_percent, sale_item, is_price_editable, hsn_code, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           product_code,
           values.product_name,
           values.product_nameml,
           values.unit,
           values.category,
+          values.supplier_id,
           primaryAuthorId,
           primaryPublisherId,
           values.min_qty,
@@ -443,6 +457,7 @@ exports.updateProduct = async (req, res) => {
           product_nameml=?,
           unit=?,
           category_id=?,
+          supplier_id=?,
           author_id=?,
           publisher_id=?,
           min_qty=?,
@@ -460,6 +475,7 @@ exports.updateProduct = async (req, res) => {
           values.product_nameml,
           values.unit,
           values.category,
+          values.supplier_id,
           primaryAuthorId,
           primaryPublisherId,
           values.min_qty,

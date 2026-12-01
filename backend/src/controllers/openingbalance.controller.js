@@ -43,6 +43,8 @@ exports.getOpenings = async (req, res) => {
       SELECT
         os.id,
         os.product_id,
+        os.supplier_id,
+        COALESCE(NULLIF(sup.supplier_name, ''), 'Temple') AS supplier_name,
         os.author_id,
         os.publisher_id,
         p.product_code,
@@ -67,6 +69,7 @@ exports.getOpenings = async (req, res) => {
       FROM opening_stock os
       INNER JOIN products p
         ON p.id = os.product_id
+      LEFT JOIN suppliers sup ON sup.id = os.supplier_id
       LEFT JOIN authors a ON a.id = os.author_id
       LEFT JOIN publishers pub ON pub.id = os.publisher_id
 
@@ -98,9 +101,10 @@ exports.createOpening = async (req, res) => {
     created_by
   } = req.body;
 
-  let { author_id, publisher_id } = req.body;
+  let { author_id, publisher_id, supplier_id } = req.body;
   author_id = author_id || null;
   publisher_id = publisher_id || null;
+  supplier_id = supplier_id ? Number(supplier_id) : null;
 
   if (!product_id || qty == null || cost_price == null || !opening_date) {
     return res.status(400).json({
@@ -147,6 +151,7 @@ exports.createOpening = async (req, res) => {
     const [result] = await conn.query(`
       INSERT INTO opening_stock (
         product_id,
+        supplier_id,
         author_id,
         publisher_id,
         qty,
@@ -156,9 +161,10 @@ exports.createOpening = async (req, res) => {
         remarks,
         created_by
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       product_id,
+      supplier_id,
       author_id,
       publisher_id,
       qty,
@@ -216,9 +222,11 @@ exports.updateOpening = async (req, res) => {
     updated_by
   } = req.body;
 
-  let { author_id, publisher_id } = req.body;
+  let { author_id, publisher_id, supplier_id } = req.body;
   author_id = author_id || null;
   publisher_id = publisher_id || null;
+  const hasSupplierField = Object.prototype.hasOwnProperty.call(req.body, 'supplier_id');
+  supplier_id = supplier_id ? Number(supplier_id) : null;
 
   let conn;
 
@@ -267,16 +275,19 @@ exports.updateOpening = async (req, res) => {
       UPDATE opening_stock
       SET qty = ?,
           cost_price = ?,
+          supplier_id = ?,
           author_id = ?,
           publisher_id = ?,
           opening_date = ?,
           financial_year = ?,
           remarks = ?,
-          updated_by = ?
+          updated_by = ?,
+          updated_at = GETDATE()
       WHERE id = ?
     `, [
       newQty,
       cost_price == null ? oldRow.cost_price : cost_price,
+      hasSupplierField ? supplier_id : oldRow.supplier_id,
       author_id,
       publisher_id,
       newDate,

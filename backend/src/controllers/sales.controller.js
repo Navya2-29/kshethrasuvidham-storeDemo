@@ -348,7 +348,12 @@ exports.getAllSales = async (req, res) => {
         u.username AS cashier_name,
         sh.created_at,
         (SELECT COUNT(*) FROM sales_items si WHERE si.sales_id = sh.id) AS total_items,
-        (SELECT STRING_AGG(CONCAT(si.product_name, IIF(si.qty > 1, CONCAT(' (x', CAST(si.qty AS VARCHAR(20)), ')'), '')), ', ') FROM sales_items si WHERE si.sales_id = sh.id) AS product_names
+        (SELECT STRING_AGG(CONCAT(si.product_name, IIF(si.qty > 1, CONCAT(' (x', CAST(si.qty AS VARCHAR(20)), ')'), '')), ', ') FROM sales_items si WHERE si.sales_id = sh.id) AS product_names,
+        (SELECT STRING_AGG(COALESCE(NULLIF(sup.supplier_name, ''), 'Default Supplier'), ', ')
+         FROM sales_items si
+         LEFT JOIN products p ON si.product_id = p.id
+         LEFT JOIN suppliers sup ON p.supplier_id = sup.id
+         WHERE si.sales_id = sh.id) AS supplier_names
       FROM sales_header sh
       LEFT JOIN departments d ON sh.department_id = d.id
       LEFT JOIN users u ON sh.created_by = u.id
@@ -387,9 +392,12 @@ exports.getSaleById = async (req, res) => {
     const [items] = await db.query(
       `SELECT
         si.*,
-        p.product_code
+        p.product_code,
+        p.supplier_id,
+        COALESCE(NULLIF(sup.supplier_name, ''), 'Default Supplier') AS supplier_name
       FROM sales_items si
       LEFT JOIN products p ON si.product_id = p.id
+      LEFT JOIN suppliers sup ON p.supplier_id = sup.id
       WHERE si.sales_id = ?`,
       [id],
     );
@@ -434,7 +442,12 @@ exports.cancelSale = async (req, res) => {
 
     // Revert stock for each sold item
     const [items] = await conn.query(
-      `SELECT * FROM sales_items WHERE sales_id = ?`,
+      `SELECT si.*, p.supplier_id,
+              COALESCE(NULLIF(sup.supplier_name, ''), 'Default Supplier') AS supplier_name
+       FROM sales_items si
+       LEFT JOIN products p ON si.product_id = p.id
+       LEFT JOIN suppliers sup ON p.supplier_id = sup.id
+       WHERE si.sales_id = ?`,
       [id],
     );
 
