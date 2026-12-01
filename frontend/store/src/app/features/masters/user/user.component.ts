@@ -101,12 +101,10 @@ this.updatePasswordValidator();
   // LOAD ROLES (NO MUTATION BUG)
   // =========================
   loadRoles(): void {
-
     this.userService.getRoles()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((roles: any[]) => {
-
-        const options = roles.map(role => ({
+        this.roleOptions = roles.map(role => ({
           label: role.role_name,
           value: role.id
         }));

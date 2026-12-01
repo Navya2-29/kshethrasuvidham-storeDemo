@@ -1,4 +1,4 @@
-<form [formGroup]="form" (ngSubmit)="submitForm($event)" class="form-wrapper">
+<form [formGroup]="form" (ngSubmit)="submitForm($event)" class="form-wrapper" autocomplete="off">
   <!-- LOADING OVERLAY -->
   <div class="overlay" *ngIf="loading">
     <div class="spinner"></div>
@@ -24,6 +24,7 @@
             [formControlName]="field.name"
             [placeholder]="field.placeholder || ''"
             [attr.maxlength]="field.numbersOnly ? 10 : null"
+            [attr.autocomplete]="field.name === 'username' ? 'new-password' : 'off'"
             [style.width]="field.width"
             [readonly]="disabledMap[field.name] || loading"
           />
@@ -34,6 +35,7 @@
               [type]="showPassword[field.name] ? 'text' : 'password'"
               [formControlName]="field.name"
               [placeholder]="field.placeholder || ''"
+              autocomplete="new-password"
               [style.width]="field.width"
               [readonly]="disabledMap[field.name] || loading"
               style="padding-right: 32px;"
