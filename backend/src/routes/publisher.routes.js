@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { verifyAccessToken } = require('../middlewares/auth.middleware');
-const { allowRoles } = require('../middlewares/role.middleware');
+const { checkPrivilege } = require('../middlewares/role.middleware');
 
 const publisherController = require('../controllers/publisher.controller');
 
@@ -9,12 +9,12 @@ const publisherController = require('../controllers/publisher.controller');
 router.get('/',verifyAccessToken, publisherController.getAllPublishers);
 
 // CREATE
-router.post('/',verifyAccessToken, allowRoles('ADMIN'), publisherController.createPublisher);
+router.post('/',verifyAccessToken, checkPrivilege('master_book', 'add'), publisherController.createPublisher);
 
 // UPDATE
-router.put('/:id',verifyAccessToken, allowRoles('ADMIN'), publisherController.updatePublisher);
+router.put('/:id',verifyAccessToken, checkPrivilege('master_book', 'edit'), publisherController.updatePublisher);
 
 // DELETE
-router.delete('/:id',verifyAccessToken, allowRoles('ADMIN'), publisherController.deletePublisher);
+router.delete('/:id',verifyAccessToken, checkPrivilege('master_book', 'delete'), publisherController.deletePublisher);
 
 module.exports = router;

@@ -1,4 +1,10 @@
+const db = require("../config/db.config");
 const userService = require("../services/user.service");
+const { upsertPrivilegesForUser, buildPrivilegesMap } = require("./privilege.controller");
+
+function isAdminUser(user) {
+  return user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+}
 
 exports.getAllUsers = async (req, res, next) => {
   try {
@@ -27,13 +33,34 @@ exports.getUserById = async (req, res, next) => {
 
 exports.createUser = async (req, res, next) => {
   try {
-    await userService.createUser(
+    const created = await userService.createUser(
       req.user,
       req.body
     );
 
+    const newUserId = created?.id;
+    if (
+      newUserId &&
+      Array.isArray(req.body?.privileges) &&
+      isAdminUser(req.user) &&
+      created?.role_name !== "SUPER_ADMIN"
+    ) {
+      const conn = await db.getConnection();
+      try {
+        await conn.beginTransaction();
+        await upsertPrivilegesForUser(conn, newUserId, req.body.privileges, req.user.id);
+        await conn.commit();
+      } catch (privErr) {
+        await conn.rollback();
+        throw privErr;
+      } finally {
+        conn.release();
+      }
+    }
+
     res.status(201).json({
-      message: "User created successfully"
+      message: "User created successfully",
+      id: newUserId
     });
 
   } catch (error) {
@@ -67,8 +94,32 @@ exports.updateUser = async (req, res, next) => {
       req.body
     );
 
+    let updatedPrivileges;
+    if (Array.isArray(req.body?.privileges) && isAdminUser(req.user)) {
+      const [roleRows] = await db.query(
+        `SELECT r.role_name FROM users u JOIN roles r ON u.role_id = r.id WHERE u.id = ?`,
+        [req.params.id]
+      );
+      const targetRole = roleRows[0]?.role_name;
+      if (targetRole && targetRole !== "SUPER_ADMIN") {
+        const conn = await db.getConnection();
+        try {
+          await conn.beginTransaction();
+          await upsertPrivilegesForUser(conn, Number(req.params.id), req.body.privileges, req.user.id);
+          await conn.commit();
+          updatedPrivileges = await buildPrivilegesMap(Number(req.params.id), targetRole);
+        } catch (privErr) {
+          await conn.rollback();
+          throw privErr;
+        } finally {
+          conn.release();
+        }
+      }
+    }
+
     res.json({
-      message: "User updated successfully"
+      message: "User updated successfully",
+      privileges: updatedPrivileges
     });
 
   } catch (error) {

@@ -3,7 +3,7 @@ const router = express.Router();
 
 const productController = require('../controllers/product.controller');
 const { verifyAccessToken } = require('../middlewares/auth.middleware');
-const { allowRoles } = require('../middlewares/role.middleware');
+const { checkPrivilege } = require('../middlewares/role.middleware');
 
 // List products
 router.get(
@@ -18,11 +18,11 @@ router.get('/by-code/:code',verifyAccessToken,productController.productByCode);
 // Full report (active + inactive) for PDF/Excel bulk export
 router.get('/report', verifyAccessToken, productController.getProductsReport);
 
-// Add product (Admin only)
+// Add product
 router.post(
   '/',
   verifyAccessToken,
-   allowRoles('ADMIN'),
+  checkPrivilege('master_product', 'add'),
   productController.createProduct
 );
 
@@ -30,7 +30,7 @@ router.post(
 router.put(
   '/:id',
   verifyAccessToken,
-   allowRoles('ADMIN'),
+  checkPrivilege('master_product', 'edit'),
   productController.updateProduct
 );
 
@@ -38,7 +38,7 @@ router.put(
 router.delete(
   '/:id',
   verifyAccessToken,
-   allowRoles('ADMIN'),
+  checkPrivilege('master_product', 'delete'),
   productController.deleteProduct
 );
 

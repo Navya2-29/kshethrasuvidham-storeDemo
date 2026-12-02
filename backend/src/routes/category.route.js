@@ -3,13 +3,13 @@ const router = express.Router();
 
 const categoryController = require('../controllers/category.controller');
 const { verifyAccessToken } = require('../middlewares/auth.middleware');
-const { allowRoles } = require('../middlewares/role.middleware');
+const { checkPrivilege, checkAnyPrivilege } = require('../middlewares/role.middleware');
 
 // GET all categories
 router.get(
   '/',
   verifyAccessToken,
-  allowRoles('ADMIN'),   // change roles if needed
+  checkAnyPrivilege(['master_category', 'master_product', 'report_sales', 'report_item_sales', 'report_purchase'], 'view'),
   categoryController.getAllCategories
 );
 
@@ -17,7 +17,7 @@ router.get(
 router.post(
   '/',
   verifyAccessToken,
-  allowRoles('ADMIN'),
+  checkPrivilege('master_category', 'add'),
   categoryController.createCategory
 );
 
@@ -25,7 +25,7 @@ router.post(
 router.put(
   '/:id',
   verifyAccessToken,
-  allowRoles('ADMIN'),
+  checkPrivilege('master_category', 'edit'),
   categoryController.updateCategory
 );
 
@@ -33,7 +33,7 @@ router.put(
 router.delete(
   '/:id',
   verifyAccessToken,
- allowRoles('ADMIN'),
+  checkPrivilege('master_category', 'delete'),
   categoryController.deleteCategory
 );
 

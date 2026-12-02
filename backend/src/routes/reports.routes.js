@@ -1,6 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const { verifyAccessToken } = require('../middlewares/auth.middleware');
+const { checkPrivilege, checkAnyPrivilege } = require('../middlewares/role.middleware');
+
+const canViewPurchaseReport = checkAnyPrivilege(['report_purchase', 'report_purchase_bill'], 'view');
+const canViewSalesReport = checkAnyPrivilege(['report_sales', 'report_sales_bill'], 'view');
+const canViewPurchaseReturnReport = checkAnyPrivilege(['report_purchase_return', 'txn_purchase_return'], 'view');
+const canViewItemSalesReport = checkPrivilege('report_item_sales', 'view');
 
 const purchaseReportController = require('../controllers/purchasereport.controller');
 const salesReportController = require('../controllers/salesreport.controller');
@@ -10,46 +16,46 @@ const stockTransferReportController = require('../controllers/stocktransferrepor
 // =========================================================================
 // 1. Purchase Report: /api/report/purchasereport & /api/report/purchase-report
 // =========================================================================
-router.get('/purchasereport', verifyAccessToken, purchaseReportController.getPurchaseReport);
-router.post('/purchasereport', verifyAccessToken, purchaseReportController.getPurchaseReport);
-router.get('/purchase-report', verifyAccessToken, purchaseReportController.getPurchaseReport);
-router.post('/purchase-report', verifyAccessToken, purchaseReportController.getPurchaseReport);
+router.get('/purchasereport', verifyAccessToken, canViewPurchaseReport, purchaseReportController.getPurchaseReport);
+router.post('/purchasereport', verifyAccessToken, canViewPurchaseReport, purchaseReportController.getPurchaseReport);
+router.get('/purchase-report', verifyAccessToken, canViewPurchaseReport, purchaseReportController.getPurchaseReport);
+router.post('/purchase-report', verifyAccessToken, canViewPurchaseReport, purchaseReportController.getPurchaseReport);
 
 // Purchase Bill Report (New): /api/report/purchasebillreport & /api/report/purchase-bill-report
-router.get('/purchasebillreport', verifyAccessToken, purchaseReportController.getPurchaseBillReport || purchaseReportController.getPurchaseReport);
-router.post('/purchasebillreport', verifyAccessToken, purchaseReportController.getPurchaseBillReport || purchaseReportController.getPurchaseReport);
-router.get('/purchase-bill-report', verifyAccessToken, purchaseReportController.getPurchaseBillReport || purchaseReportController.getPurchaseReport);
-router.post('/purchase-bill-report', verifyAccessToken, purchaseReportController.getPurchaseBillReport || purchaseReportController.getPurchaseReport);
+router.get('/purchasebillreport', verifyAccessToken, canViewPurchaseReport, purchaseReportController.getPurchaseBillReport || purchaseReportController.getPurchaseReport);
+router.post('/purchasebillreport', verifyAccessToken, canViewPurchaseReport, purchaseReportController.getPurchaseBillReport || purchaseReportController.getPurchaseReport);
+router.get('/purchase-bill-report', verifyAccessToken, canViewPurchaseReport, purchaseReportController.getPurchaseBillReport || purchaseReportController.getPurchaseReport);
+router.post('/purchase-bill-report', verifyAccessToken, canViewPurchaseReport, purchaseReportController.getPurchaseBillReport || purchaseReportController.getPurchaseReport);
 
 // =========================================================================
 // 2. Sales Report: /api/report/salesreport & /api/report/sales-report
 // =========================================================================
-router.get('/salesreport', verifyAccessToken, salesReportController.getSalesReport);
-router.post('/salesreport', verifyAccessToken, salesReportController.getSalesReport);
-router.get('/sales-report', verifyAccessToken, salesReportController.getSalesReport);
-router.post('/sales-report', verifyAccessToken, salesReportController.getSalesReport);
+router.get('/salesreport', verifyAccessToken, canViewSalesReport, salesReportController.getSalesReport);
+router.post('/salesreport', verifyAccessToken, canViewSalesReport, salesReportController.getSalesReport);
+router.get('/sales-report', verifyAccessToken, canViewSalesReport, salesReportController.getSalesReport);
+router.post('/sales-report', verifyAccessToken, canViewSalesReport, salesReportController.getSalesReport);
 
 // Sales Bill Report (New): /api/report/salesbillreport & /api/report/sales-bill-report
-router.get('/salesbillreport', verifyAccessToken, salesReportController.getSalesBillReport || salesReportController.getSalesReport);
-router.post('/salesbillreport', verifyAccessToken, salesReportController.getSalesBillReport || salesReportController.getSalesReport);
-router.get('/sales-bill-report', verifyAccessToken, salesReportController.getSalesBillReport || salesReportController.getSalesReport);
-router.post('/sales-bill-report', verifyAccessToken, salesReportController.getSalesBillReport || salesReportController.getSalesReport);
+router.get('/salesbillreport', verifyAccessToken, canViewSalesReport, salesReportController.getSalesBillReport || salesReportController.getSalesReport);
+router.post('/salesbillreport', verifyAccessToken, canViewSalesReport, salesReportController.getSalesBillReport || salesReportController.getSalesReport);
+router.get('/sales-bill-report', verifyAccessToken, canViewSalesReport, salesReportController.getSalesBillReport || salesReportController.getSalesReport);
+router.post('/sales-bill-report', verifyAccessToken, canViewSalesReport, salesReportController.getSalesBillReport || salesReportController.getSalesReport);
 
 // =========================================================================
 // 3. Purchase Return Report: /api/report/purchasereturnreport & /api/report/purchase-return-report
 // =========================================================================
-router.get('/purchasereturnreport', verifyAccessToken, purchaseReportController.getPurchaseReturnReport);
-router.post('/purchasereturnreport', verifyAccessToken, purchaseReportController.getPurchaseReturnReport);
-router.get('/purchase-return-report', verifyAccessToken, purchaseReportController.getPurchaseReturnReport);
-router.post('/purchase-return-report', verifyAccessToken, purchaseReportController.getPurchaseReturnReport);
+router.get('/purchasereturnreport', verifyAccessToken, canViewPurchaseReturnReport, purchaseReportController.getPurchaseReturnReport);
+router.post('/purchasereturnreport', verifyAccessToken, canViewPurchaseReturnReport, purchaseReportController.getPurchaseReturnReport);
+router.get('/purchase-return-report', verifyAccessToken, canViewPurchaseReturnReport, purchaseReportController.getPurchaseReturnReport);
+router.post('/purchase-return-report', verifyAccessToken, canViewPurchaseReturnReport, purchaseReportController.getPurchaseReturnReport);
 
 // =========================================================================
 // 4. Item-Wise Sales Report: /api/report/itemwisesalesreport & /api/report/item-wise-sales-report
 // =========================================================================
-router.get('/itemwisesalesreport', verifyAccessToken, salesReportController.getItemWiseSalesReport);
-router.post('/itemwisesalesreport', verifyAccessToken, salesReportController.getItemWiseSalesReport);
-router.get('/item-wise-sales-report', verifyAccessToken, salesReportController.getItemWiseSalesReport);
-router.post('/item-wise-sales-report', verifyAccessToken, salesReportController.getItemWiseSalesReport);
+router.get('/itemwisesalesreport', verifyAccessToken, canViewItemSalesReport, salesReportController.getItemWiseSalesReport);
+router.post('/itemwisesalesreport', verifyAccessToken, canViewItemSalesReport, salesReportController.getItemWiseSalesReport);
+router.get('/item-wise-sales-report', verifyAccessToken, canViewItemSalesReport, salesReportController.getItemWiseSalesReport);
+router.post('/item-wise-sales-report', verifyAccessToken, canViewItemSalesReport, salesReportController.getItemWiseSalesReport);
 
 // =========================================================================
 // 5. Product-Wise Purchase Report: /api/report/productwisepurchasereport

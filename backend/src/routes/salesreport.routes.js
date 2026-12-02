@@ -2,16 +2,20 @@ const express = require('express');
 const router = express.Router();
 const controller = require('../controllers/salesreport.controller');
 const { verifyAccessToken } = require('../middlewares/auth.middleware');
+const { checkPrivilege, checkAnyPrivilege } = require('../middlewares/role.middleware');
 
-router.get('/', verifyAccessToken, controller.getSalesReport);
-router.post('/', verifyAccessToken, controller.getSalesReport);
-router.get('/salesreport', verifyAccessToken, controller.getSalesReport);
-router.post('/salesreport', verifyAccessToken, controller.getSalesReport);
-router.get('/sales-report', verifyAccessToken, controller.getSalesReport);
-router.post('/sales-report', verifyAccessToken, controller.getSalesReport);
-router.get('/item-wise', verifyAccessToken, controller.getItemWiseSalesReport);
-router.post('/item-wise', verifyAccessToken, controller.getItemWiseSalesReport);
-router.get('/itemwisesalesreport', verifyAccessToken, controller.getItemWiseSalesReport);
-router.post('/itemwisesalesreport', verifyAccessToken, controller.getItemWiseSalesReport);
+const canViewSalesReport = checkAnyPrivilege(['report_sales', 'report_sales_bill'], 'view');
+const canViewItemSales = checkPrivilege('report_item_sales', 'view');
+
+router.get('/', verifyAccessToken, canViewSalesReport, controller.getSalesReport);
+router.post('/', verifyAccessToken, canViewSalesReport, controller.getSalesReport);
+router.get('/salesreport', verifyAccessToken, canViewSalesReport, controller.getSalesReport);
+router.post('/salesreport', verifyAccessToken, canViewSalesReport, controller.getSalesReport);
+router.get('/sales-report', verifyAccessToken, canViewSalesReport, controller.getSalesReport);
+router.post('/sales-report', verifyAccessToken, canViewSalesReport, controller.getSalesReport);
+router.get('/item-wise', verifyAccessToken, canViewItemSales, controller.getItemWiseSalesReport);
+router.post('/item-wise', verifyAccessToken, canViewItemSales, controller.getItemWiseSalesReport);
+router.get('/itemwisesalesreport', verifyAccessToken, canViewItemSales, controller.getItemWiseSalesReport);
+router.post('/itemwisesalesreport', verifyAccessToken, canViewItemSales, controller.getItemWiseSalesReport);
 
 module.exports = router;

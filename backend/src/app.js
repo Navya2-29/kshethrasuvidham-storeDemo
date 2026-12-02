@@ -62,6 +62,7 @@ app.use('/api/publishers', publisherRoutes);
 app.use('/api/direct-entry',directEntryRoutes);
 app.use('/api/users',userRoutes);
 app.use('/api/roles', roleRoutes);
+app.use('/api/privileges', require('./routes/privilege.routes'));
 app.use('/api/client-settings', require('./routes/settings.routes'));
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/damage', require('./routes/damage.routes'));

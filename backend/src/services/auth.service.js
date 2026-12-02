@@ -1,6 +1,7 @@
 const db = require("../config/db.config");
 const { comparePassword } = require("../utils/password.util");
 const { generateAccessToken } = require("../utils/jwt.util");
+const { buildPrivilegesMap } = require("../controllers/privilege.controller");
 
 exports.login = async (username, password) => {
   const [rows] = await db.query(
@@ -36,6 +37,8 @@ exports.login = async (username, password) => {
     id: user.id,
     role: user.role_name,
   });
+
+  user.privileges = await buildPrivilegesMap(user.id, user.role_name);
 
   return { accessToken, user };
 };

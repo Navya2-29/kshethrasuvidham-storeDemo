@@ -13,8 +13,9 @@ exports.login = async (req, res, next) => {
         id: user.id,
         username: user.username,
         role: user.role_name,
-        email:user.email,
-        mobile:user.mobile_number
+        email: user.email,
+        mobile: user.mobile_number,
+        privileges: user.privileges || {}
       }
     });
 

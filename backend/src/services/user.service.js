@@ -221,7 +221,7 @@ exports.createUser = async (
     await freeInactiveUser(db, row.id);
   }
 
-  await db.query(`
+  const [insertRes] = await db.query(`
     INSERT INTO users
     (
       username,
@@ -241,7 +241,7 @@ exports.createUser = async (
     loggedUser.id
   ]);
 
-  return true;
+  return { id: insertRes.insertId, role_name: targetRole };
 };
 
 exports.updateUser = async (loggedUser, userId, data) => {
