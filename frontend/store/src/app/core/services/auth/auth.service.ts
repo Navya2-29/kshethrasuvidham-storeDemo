@@ -16,4 +16,9 @@ export class AuthService {
   login(payload: LoginRequest): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(`${this.API}/login`, payload);
   }
+  getMyPrivileges(): Observable<{ role: string; privileges: Record<string, any> }> {
+    return this.http.get<{ role: string; privileges: Record<string, any> }>(
+      `${API_BASE_URL}/privileges/my`
+    );
+  }
 }

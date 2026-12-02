@@ -516,4 +516,17 @@ export class MasterService {
 
     );
   }
+
+  // --------------------user privileges--------------
+  getPrivilegeFeatures(): Observable<any> {
+    return this.http.get(`${this.API}/privileges/features`);
+  }
+
+  getUserPrivileges(userId: number): Observable<any> {
+    return this.http.get(`${this.API}/privileges/${userId}`);
+  }
+
+  saveUserPrivileges(userId: number, privileges: any[]): Observable<any> {
+    return this.http.put(`${this.API}/privileges/${userId}`, { privileges });
+  }
 }
