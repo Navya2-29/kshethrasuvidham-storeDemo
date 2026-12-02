@@ -20,6 +20,7 @@ import { PurchaseReturnListComponent } from '../purchase-return-list/purchase-re
 import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import { SettingstoreService } from '../../../core/services/setting/settingstore.service';
 import { StoreContextService } from '../../../core/services/store-context/store-context.service';
+import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 import { Product } from '../../masters/models/product.model';
 import { Subject, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
 
@@ -55,6 +56,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
     private notification: SnackbarService,
     private settingsStore: SettingstoreService,
     public storeContext: StoreContextService,
+    public authState: AuthStateService,
   ) {
     this.userId = localStorage.getItem('userId');
   }

@@ -231,7 +231,8 @@
           </div>
 
           <div class="bill-actions">
-            <button type="submit" class="btn-save" [disabled]="isSaving">
+            <button *ngIf="isEditMode ? authState.hasPrivilege('txn_purchase', 'edit') : authState.hasPrivilege('txn_purchase', 'add')"
+              type="submit" class="btn-save" [disabled]="isSaving">
               {{ isSaving ? "Saving..." : (isEditMode ? "Update" : "Save") }}
             </button>
 

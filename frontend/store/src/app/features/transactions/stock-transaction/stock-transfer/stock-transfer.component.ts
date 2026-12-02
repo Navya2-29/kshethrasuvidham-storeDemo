@@ -17,6 +17,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Product } from '../../../masters/models/product.model';
 import { MasterService } from '../../../../core/services/masters/master.service';
+import { AuthStateService } from '../../../../core/services/auth/auth-state.service';
 @Component({
   selector: 'app-stock-transfer',
   standalone: true,
@@ -50,6 +51,7 @@ export class StockTransferComponent {
     private router: Router,
     private service: MasterService,
     private fb: FormBuilder,
+    public authState: AuthStateService,
   ) {}
 
   ngOnInit() {

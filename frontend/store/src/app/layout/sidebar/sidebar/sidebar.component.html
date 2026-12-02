@@ -4,12 +4,8 @@
   <div class="sidebar-brand-box" [routerLink]="['/dashboard']">
     <ng-container *ngIf="settings$ | async as settings; else defaultBrand">
       <div class="brand-book-icon">
-        <img
-          [src]="settings?.logo ? getImageUrl(settings.logo) : 'assets/images/logo.png'"
-          (error)="$any($event.target).src = 'assets/images/logo.png'"
-          alt="Logo"
-          class="brand-logo-img"
-        />
+        <img [src]="settings?.logo ? getImageUrl(settings.logo) : 'assets/images/logo.png'"
+          (error)="$any($event.target).src = 'assets/images/logo.png'" alt="Logo" class="brand-logo-img" />
       </div>
       <div class="brand-text" *ngIf="sidebarService.isOpen()">
         <span class="brand-title">{{ settings?.client_name || 'SMS' }}</span>
@@ -36,7 +32,7 @@
   <div class="sidebar-nav-container">
     <ul class="nav-list">
       <ng-container *ngFor="let item of menuItems">
-        <li class="nav-item">
+        <li class="nav-item" *ngIf="canShowMenu(item)">
 
           <!-- Root Item with direct Route (e.g. Dashboard) -->
           <a *ngIf="!item.children" class="nav-link-root" [routerLink]="item.route" routerLinkActive="active-root-item"
@@ -86,8 +82,8 @@
                   <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
                 </svg>
                 <!-- Reports (Chart / Analytics) -->
-                <svg *ngSwitchCase="'Reports'" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg *ngSwitchCase="'Reports'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
                   <line x1="18" y1="20" x2="18" y2="10"></line>
                   <line x1="12" y1="20" x2="12" y2="4"></line>
                   <line x1="6" y1="20" x2="6" y2="14"></line>
@@ -110,8 +106,7 @@
             [class.collapsed]="!sidebarService.isOpen()">
             <ul class="nav-sub-list">
               <ng-container *ngFor="let child of item.children">
-                <li class="nav-sub-item"
-                  *ngIf="(!child.bookstoreOnly || isBookstore()) && (!child.multiDepartmentOnly || storeContext.isMultiDepartment())">
+                <li class="nav-sub-item" *ngIf="canShowItem(child)">
                   <a class="nav-sub-link" [routerLink]="child.route" routerLinkActive="active-sub-item"
                     (click)="child.children ? toggleSubMenu(child.label) : null">
                     <span class="sub-dot"></span>

@@ -27,12 +27,12 @@ export const USER_FIELDS: FieldConfig[] = [
     name: 'email',
     label: 'Email',
     type: 'email',
-    required: true,
+    required: false,
     pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
     width: '220px',
     placeholder: 'user@example.com',
     errors: {
-      required: 'Email required',
+      required: '',
       email: 'Enter a valid email address (e.g. user@example.com)',
       pattern: 'Enter a valid email address (e.g. user@example.com)'
     }
@@ -57,6 +57,6 @@ export const USER_FIELDS: FieldConfig[] = [
     type: 'select',
     required: true,
     width: '180px',
-    options: [] 
+    options: []
   }
 ];

@@ -112,7 +112,7 @@ export class SalesListComponent implements OnInit, OnDestroy {
 
   constructor(
     private masterService: MasterService,
-    private authState: AuthStateService,
+    public authState: AuthStateService,
     private notification: SnackbarService,
     private dialog: MatDialog,
     private cdr: ChangeDetectorRef,

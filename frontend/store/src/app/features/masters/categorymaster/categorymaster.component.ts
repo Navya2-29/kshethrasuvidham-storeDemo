@@ -20,6 +20,8 @@ import { CATEGORY_COLUMNS } from '../models/category-columns';
 import { DynamicFormComponent } from '../../../shared/components/dynamic-form/dynamic-form.component';
 import { DynamicTableComponent } from '../../../shared/components/dynamic-table/dynamic-table.component';
 import { MasterLayoutComponent } from '../master-layout/master-layout.component';
+import { AuthStateService } from '../../../core/services/auth/auth-state.service';
+import { HasPrivilegeDirective } from '../../../shared/directives/has-privilege.directive';
 
 @Component({
   selector: 'app-categorymaster',
@@ -28,6 +30,7 @@ import { MasterLayoutComponent } from '../master-layout/master-layout.component'
     DynamicFormComponent,
     DynamicTableComponent,
     MasterLayoutComponent,
+    HasPrivilegeDirective,
   ],
   templateUrl: './categorymaster.component.html',
   styleUrl: './categorymaster.component.css',
@@ -44,6 +47,7 @@ export class CategorymasterComponent implements OnInit {
   constructor(
     private fb: FormBuilder,
     private service: MasterService,
+    public authState: AuthStateService,
   ) {}
 
   ngOnInit() {

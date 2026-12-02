@@ -28,7 +28,8 @@
 
 
         <div class="col-md-2">
-          <button class="btn btn-theme waves-effect waves-light w-100 btnsubmt" [disabled]="savingAuthor" (click)="save()">
+          <button *ngIf="authorEditId ? authState.hasPrivilege('master_book', 'edit') : authState.hasPrivilege('master_book', 'add')"
+            class="btn btn-theme waves-effect waves-light w-100 btnsubmt" [disabled]="savingAuthor" (click)="save()">
             <i class="fa fa-save mr-1"></i>
             {{ savingAuthor ? "Saving..." : (authorEditId ? "Update" : "Save") }}
           </button>
@@ -56,6 +57,7 @@
             <td>{{ a.author_name }}</td>
             <td>
               <button
+                *ngIf="authState.hasPrivilege('master_book', 'edit')"
                 class="btn btn-sm btn-primary me-2"
                 (click)="editAuthor(a)"
               >
@@ -63,6 +65,7 @@
               </button>
 
               <button
+                *ngIf="authState.hasPrivilege('master_book', 'delete')"
                 class="btn btn-sm btn-danger"
                 (click)="deleteAuthor(a.id)"
               >
@@ -103,7 +106,8 @@
         </div>
 
         <div class="col-md-2">
-          <button class="btn btn-theme waves-effect waves-light w-100 btnsubmt" [disabled]="savingPublisher" (click)="savePublisher()">
+          <button *ngIf="publisherEditId ? authState.hasPrivilege('master_book', 'edit') : authState.hasPrivilege('master_book', 'add')"
+            class="btn btn-theme waves-effect waves-light w-100 btnsubmt" [disabled]="savingPublisher" (click)="savePublisher()">
             <i class="fa fa-save mr-1"></i>
             {{ savingPublisher ? "Saving..." : (publisherEditId ? "Update" : "Save") }}
           </button>
@@ -131,6 +135,7 @@
             <td>{{ p.publisher_name }}</td>
             <td>
               <button
+                *ngIf="authState.hasPrivilege('master_book', 'edit')"
                 class="btn btn-sm btn-primary me-2"
                 (click)="editPublisher(p)"
               >
@@ -138,6 +143,7 @@
               </button>
 
               <button
+                *ngIf="authState.hasPrivilege('master_book', 'delete')"
                 class="btn btn-sm btn-danger"
                 (click)="deletePublisher(p.id)"
               >

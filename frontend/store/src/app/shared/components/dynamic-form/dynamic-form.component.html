@@ -91,7 +91,7 @@
 
   <!-- BUTTONS -->
   <div class="form-actions">
-    <button type="submit" [disabled]="form.invalid || loading" class="btn btn-theme waves-effect waves-light mr-2">
+    <button *ngIf="canSubmit" type="submit" [disabled]="form.invalid || loading" class="btn btn-theme waves-effect waves-light mr-2">
       <i class="remixicon-save-2-fill mr-1"></i>
       {{ loading ? "Processing..." : editMode ? "Update" : "Save" }}
     </button>

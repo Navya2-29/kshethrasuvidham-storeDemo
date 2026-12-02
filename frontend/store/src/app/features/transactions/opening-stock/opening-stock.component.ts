@@ -65,9 +65,9 @@ export class OpeningStockComponent implements OnInit, OnDestroy {
   constructor(
     private fb: FormBuilder,
     private masterService: MasterService,
-    private authState: AuthStateService,
+    public authState: AuthStateService,
     private settingsStore: SettingstoreService,
-  ) {}
+  ) { }
 
   // Only required when the product actually has at least one author/publisher
   // to pick from - otherwise a product with no author/publisher configured

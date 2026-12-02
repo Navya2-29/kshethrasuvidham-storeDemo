@@ -11,7 +11,7 @@
       </div>
     </div>
     <div class="header-right">
-      <button type="button" class="btn-add-user" (click)="reset()">
+      <button *appHasPrivilege="['master_user', 'add']" type="button" class="btn-add-user" (click)="reset()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -33,6 +33,8 @@
         [fields]="fields"
         [editMode]="editMode"
         [loading]="loading"
+        [canAdd]="authState.hasPrivilege('master_user', 'add')"
+        [canEdit]="authState.hasPrivilege('master_user', 'edit')"
         (submit)="save($event)"
         (cancel)="reset()">
       </app-dynamic-form>
@@ -43,11 +45,96 @@
       <app-dynamic-table
         [columns]="columns"
         [data]="users"
+        [canEdit]="authState.hasPrivilege('master_user', 'edit')"
+        [canDelete]="authState.hasPrivilege('master_user', 'delete')"
         (edit)="editUser($event)"
         (delete)="deleteUser($event)">
       </app-dynamic-table>
     </div>
 
   </app-master-layout>
+
+  <!-- USER PRIVILEGES UI UNDER USER CREATION / UPDATE FORM -->
+  <div class="card user-privileges-card" *ngIf="isAdminOrSuperAdmin">
+    <div class="priv-sub-header">
+      <div>
+        <h3 class="priv-sub-title">
+          User Privileges
+          <span class="priv-mode-badge" *ngIf="editMode">{{ form.get('username')?.value || 'Selected User' }}</span>
+          <span class="priv-mode-badge new" *ngIf="!editMode">New User</span>
+        </h3>
+        <p class="priv-sub-note">
+          Configure <strong>View / Add / Edit / Delete</strong> permissions. Saved automatically when you click
+          <strong>{{ editMode ? 'Update' : 'Save' }}</strong> in the user form above.
+        </p>
+      </div>
+      <div class="priv-quick-btns" *ngIf="selectedRoleName !== 'SUPER_ADMIN' && privilegeRows.length">
+        <button type="button" class="btn-priv-mini" (click)="grantAllPrivileges()">Grant All</button>
+        <button type="button" class="btn-priv-mini" (click)="viewOnlyAllPrivileges()">View Only</button>
+        <button type="button" class="btn-priv-mini btn-priv-clear" (click)="clearAllPrivileges()">Clear All</button>
+        <button *ngIf="editMode && editId" type="button" class="btn-priv-mini btn-priv-save" (click)="savePrivilegesOnly()" [disabled]="loading">
+          Save Privileges
+        </button>
+      </div>
+    </div>
+
+    <div class="priv-superadmin-note" *ngIf="selectedRoleName === 'SUPER_ADMIN'">
+      SUPER_ADMIN always has full View, Add, Edit, and Delete access to all features.
+    </div>
+
+    <div class="priv-loading" *ngIf="loadingPrivileges">Loading user privileges...</div>
+
+    <div class="priv-mini-table-wrap" *ngIf="!loadingPrivileges && selectedRoleName !== 'SUPER_ADMIN' && privilegeGroups.length">
+      <table class="priv-mini-table">
+        <thead>
+          <tr>
+            <th class="col-feat">Feature</th>
+            <th class="col-act">View</th>
+            <th class="col-act">Add</th>
+            <th class="col-act">Edit</th>
+            <th class="col-act">Delete</th>
+            <th class="col-act">All</th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let grp of privilegeGroups">
+            <tr class="priv-mini-group">
+              <td colspan="6">{{ grp.name }}</td>
+            </tr>
+            <tr *ngFor="let row of grp.items">
+              <td class="col-feat">{{ row.label }}</td>
+              <td class="col-act">
+                <input type="checkbox" [(ngModel)]="row.can_view" (change)="onPrivilegeViewToggle(row)"
+                  [disabled]="!supportsPrivilegeAction(row, 'view')" />
+              </td>
+              <td class="col-act">
+                <ng-container *ngIf="supportsPrivilegeAction(row, 'add'); else miniNaDash">
+                  <input type="checkbox" [(ngModel)]="row.can_add" (change)="onPrivilegeActionToggle(row, 'add')" />
+                </ng-container>
+              </td>
+              <td class="col-act">
+                <ng-container *ngIf="supportsPrivilegeAction(row, 'edit'); else miniNaDash">
+                  <input type="checkbox" [(ngModel)]="row.can_edit" (change)="onPrivilegeActionToggle(row, 'edit')" />
+                </ng-container>
+              </td>
+              <td class="col-act">
+                <ng-container *ngIf="supportsPrivilegeAction(row, 'delete'); else miniNaDash">
+                  <input type="checkbox" [(ngModel)]="row.can_delete" (change)="onPrivilegeActionToggle(row, 'delete')" />
+                </ng-container>
+              </td>
+              <td class="col-act">
+                <input type="checkbox" [checked]="isPrivilegeRowAllChecked(row)"
+                  (change)="togglePrivilegeRowAll(row, $any($event.target).checked)" />
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+
+    <ng-template #miniNaDash>
+      <span class="mini-na">—</span>
+    </ng-template>
+  </div>
 
 </div>

@@ -40,9 +40,9 @@ export class PurchaseListDialogComponent {
     private dialogRef: MatDialogRef<PurchaseListDialogComponent>,
     private dialog: MatDialog,
     private masterService: MasterService,
-    private authState: AuthStateService,
+    public authState: AuthStateService,
     private notification: SnackbarService,
-  ) {}
+  ) { }
 
   get filteredData() {
     const q = this.searchText.trim().toLowerCase();
@@ -87,8 +87,7 @@ export class PurchaseListDialogComponent {
       return row.items
         .map(
           (it: any) =>
-            `${it.product_name || 'Product'} (Qty: ${it.qty || 1}${
-              it.cost_price ? ' @ ₹' + Number(it.cost_price).toFixed(2) : ''
+            `${it.product_name || 'Product'} (Qty: ${it.qty || 1}${it.cost_price ? ' @ ₹' + Number(it.cost_price).toFixed(2) : ''
             })`,
         )
         .join('\n');

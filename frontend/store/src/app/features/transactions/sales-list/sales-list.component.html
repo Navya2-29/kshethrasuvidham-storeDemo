@@ -52,41 +52,24 @@
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
-      <input
-        type="text"
-        placeholder="Search invoice no, customer name, mobile..."
-        [(ngModel)]="searchText"
-        (input)="onSearchChange()"
-        class="search-input"
-      />
+      <input type="text" placeholder="Search invoice no, customer name, mobile..." [(ngModel)]="searchText"
+        (input)="onSearchChange()" class="search-input" />
       <button *ngIf="searchText" class="clear-search-btn" (click)="searchText = ''; onSearchChange()">✕</button>
     </div>
 
     <div class="filter-group">
       <!-- Status Tabs -->
       <div class="filter-pills">
-        <button
-          type="button"
-          class="pill-btn"
-          [class.active]="selectedStatus === 'ALL'"
-          (click)="setStatusFilter('ALL')"
-        >
+        <button type="button" class="pill-btn" [class.active]="selectedStatus === 'ALL'"
+          (click)="setStatusFilter('ALL')">
           All
         </button>
-        <button
-          type="button"
-          class="pill-btn"
-          [class.active]="selectedStatus === 'ACTIVE'"
-          (click)="setStatusFilter('ACTIVE')"
-        >
+        <button type="button" class="pill-btn" [class.active]="selectedStatus === 'ACTIVE'"
+          (click)="setStatusFilter('ACTIVE')">
           Active
         </button>
-        <button
-          type="button"
-          class="pill-btn"
-          [class.active]="selectedStatus === 'CANCELLED'"
-          (click)="setStatusFilter('CANCELLED')"
-        >
+        <button type="button" class="pill-btn" [class.active]="selectedStatus === 'CANCELLED'"
+          (click)="setStatusFilter('CANCELLED')">
           Cancelled
         </button>
       </div>
@@ -99,7 +82,8 @@
         <option value="Card">Card</option>
       </select>
 
-      <button type="button" class="btn-cancelled-view" (click)="openCancelledBillsModal()" title="Open Cancelled Bills Log">
+      <button type="button" class="btn-cancelled-view" (click)="openCancelledBillsModal()"
+        title="Open Cancelled Bills Log">
         <span class="btn-icon">🚫</span> Cancelled Bills
       </button>
 
@@ -201,12 +185,9 @@
       <ng-container matColumnDef="status">
         <th mat-header-cell *matHeaderCellDef class="th-status text-center">Status</th>
         <td mat-cell *matCellDef="let row" class="td-status text-center">
-          <span
-            class="status-pill"
-            [class.status-active]="row.status === 'ACTIVE'"
+          <span class="status-pill" [class.status-active]="row.status === 'ACTIVE'"
             [class.status-cancelled]="row.status === 'CANCELLED'"
-            [title]="row.status === 'CANCELLED' ? ('Cancelled: ' + (row.cancel_reason || 'No reason')) : 'Active Bill'"
-          >
+            [title]="row.status === 'CANCELLED' ? ('Cancelled: ' + (row.cancel_reason || 'No reason')) : 'Active Bill'">
             {{ row.status === 'CANCELLED' ? 'Cancelled' : 'Paid' }}
           </span>
         </td>
@@ -218,12 +199,8 @@
         <td mat-cell *matCellDef="let row" class="td-action text-center">
           <div class="action-buttons">
             <!-- View Product Details -->
-            <button
-              type="button"
-              class="btn-table-action btn-view"
-              (click)="viewSaleDetails(row)"
-              title="View Sold Products Details"
-            >
+            <button type="button" class="btn-table-action btn-view" (click)="viewSaleDetails(row)"
+              title="View Sold Products Details">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                 stroke-linecap="round" stroke-linejoin="round">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -232,12 +209,8 @@
             </button>
 
             <!-- Re-Print Receipt -->
-            <button
-              type="button"
-              class="btn-table-action btn-print"
-              (click)="printSaleReceipt(row)"
-              title="Print Receipt"
-            >
+            <button type="button" class="btn-table-action btn-print" (click)="printSaleReceipt(row)"
+              title="Print Receipt">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                 stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="6 9 6 2 18 2 18 9"></polyline>
@@ -247,13 +220,8 @@
             </button>
 
             <!-- Cancel Sale (if Active) -->
-            <button
-              *ngIf="row.status !== 'CANCELLED'"
-              type="button"
-              class="btn-table-action btn-cancel"
-              (click)="cancelSale(row)"
-              title="Cancel this Sale"
-            >
+            <button *ngIf="row.status !== 'CANCELLED' && authState.hasPrivilege('txn_sales_list', 'delete')"
+              type="button" class="btn-table-action btn-cancel" (click)="cancelSale(row)" title="Cancel this Sale">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                 stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
@@ -265,7 +233,8 @@
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns" [class.cancelled-row]="row.status === 'CANCELLED'"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns" [class.cancelled-row]="row.status === 'CANCELLED'">
+      </tr>
 
       <!-- Empty State -->
       <tr *matNoDataRow>

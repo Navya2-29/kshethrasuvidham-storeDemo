@@ -92,7 +92,7 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
   constructor(
     private fb: FormBuilder,
     private salesService: MasterService,
-    private authState: AuthStateService,
+    public authState: AuthStateService,
     private cdr: ChangeDetectorRef,
     private notification: SnackbarService,
     private dialog: MatDialog,

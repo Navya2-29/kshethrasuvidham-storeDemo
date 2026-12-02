@@ -118,7 +118,7 @@ export class DamageListComponent implements OnInit, OnDestroy {
 
   constructor(
     private masterService: MasterService,
-    private authState: AuthStateService,
+    public authState: AuthStateService,
     private snackbarService: SnackbarService,
     private settingStore: SettingstoreService,
     private settingService: SettingService,

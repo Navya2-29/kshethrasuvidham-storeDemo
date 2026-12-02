@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { MasterService } from '../../../core/services/masters/master.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 
 @Component({
   selector: 'app-bookmaster',
@@ -25,7 +26,10 @@ export class BookmasterComponent {
   publisherSubmitted = false;
   savingPublisher = false;
 
-  constructor(private service: MasterService) {}
+  constructor(
+    private service: MasterService,
+    public authState: AuthStateService,
+  ) {}
 
   ngOnInit() {
     this.loadAuthors();

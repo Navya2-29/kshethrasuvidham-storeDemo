@@ -9,6 +9,7 @@ import { SettingService } from '../../../core/services/setting/setting.service';
 import { CommonModule } from '@angular/common';
 import { MasterLayoutComponent } from '../master-layout/master-layout.component';
 import { DynamicFormComponent } from '../../../shared/components/dynamic-form/dynamic-form.component';
+import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 
 @Component({
   selector: 'app-settings',
@@ -22,6 +23,7 @@ export class SettingsComponent {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(SettingService);
   private readonly destroyRef = inject(DestroyRef);
+  readonly authState = inject(AuthStateService);
 
   readonly fields = settingsFields;
 

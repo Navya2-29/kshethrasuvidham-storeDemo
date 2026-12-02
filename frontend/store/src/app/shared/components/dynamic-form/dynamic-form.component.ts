@@ -15,6 +15,12 @@ export class DynamicFormComponent implements OnChanges{
   @Input() fields: FieldConfig[] = [];
   @Input() editMode = false;
   @Input() loading = false;
+  @Input() canAdd = true;
+  @Input() canEdit = true;
+
+  get canSubmit(): boolean {
+    return this.editMode ? this.canEdit : this.canAdd;
+  }
 
   @Output() submit = new EventEmitter<any>();
   @Output() cancel = new EventEmitter<void>();

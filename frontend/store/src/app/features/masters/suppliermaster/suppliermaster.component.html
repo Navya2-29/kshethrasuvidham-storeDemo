@@ -17,12 +17,17 @@
 
     <div form>
       <app-dynamic-form [form]="form" [fields]="fields" [editMode]="editMode" [loading]="loading"
+        [canAdd]="authState.hasPrivilege('master_supplier', 'add')"
+        [canEdit]="authState.hasPrivilege('master_supplier', 'edit')"
         (submit)="save($event)" (cancel)="reset()">
       </app-dynamic-form>
     </div>
 
     <div table>
-      <app-dynamic-table [columns]="columns" [data]="suppliers" (edit)="editSupplier($event)"
+      <app-dynamic-table [columns]="columns" [data]="suppliers"
+        [canEdit]="authState.hasPrivilege('master_supplier', 'edit')"
+        [canDelete]="authState.hasPrivilege('master_supplier', 'delete')"
+        (edit)="editSupplier($event)"
         (delete)="deleteSupplier($event)">
       </app-dynamic-table>
     </div>

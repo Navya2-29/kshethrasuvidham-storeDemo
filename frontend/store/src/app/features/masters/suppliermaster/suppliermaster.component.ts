@@ -13,6 +13,7 @@ import { FieldConfig } from '../models/field-config.model';
 import { SUPPLIER_COLUMNS } from '../models/supplier-columns';
 import { MasterLayoutComponent } from '../master-layout/master-layout.component';
 import { Subject, takeUntil } from 'rxjs';
+import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 @Component({
   selector: 'app-suppliermaster',
   standalone: true,
@@ -44,7 +45,8 @@ export class SuppliermasterComponent implements OnInit, OnDestroy {
 
   constructor(
     private fb: FormBuilder,
-    private masterService: MasterService
+    private masterService: MasterService,
+    public authState: AuthStateService
   ) {}
 
   //  INIT

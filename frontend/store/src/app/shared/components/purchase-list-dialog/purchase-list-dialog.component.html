@@ -75,10 +75,10 @@
         <th mat-header-cell *matHeaderCellDef>Action</th>
         <td mat-cell *matCellDef="let row">
           <ng-container *ngIf="row.status !== 'CANCELLED'; else noAction">
-            <button type="button" class="edit-btn" title="Edit" (click)="onEdit(row)">
+            <button *ngIf="authState.hasPrivilege('txn_purchase', 'edit')" type="button" class="edit-btn" title="Edit" (click)="onEdit(row)">
               <i class="fa fa-edit"></i>
             </button>
-            <button type="button" class="cancel-btn" title="Cancel" (click)="onCancel(row)">
+            <button *ngIf="authState.hasPrivilege('txn_purchase', 'delete')" type="button" class="cancel-btn" title="Cancel" (click)="onCancel(row)">
               <i class="fa fa-ban"></i>
             </button>
           </ng-container>

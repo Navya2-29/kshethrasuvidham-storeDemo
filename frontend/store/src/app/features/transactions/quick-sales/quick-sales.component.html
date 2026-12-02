@@ -188,7 +188,7 @@
 
       <input class="bill-box number" [value]="billAmount | number:'1.2-2'" readonly />
 
-      <button type="button" class="save-btn save-wide" (click)="saveBill()" title="Press Esc to Save & Print">
+      <button *ngIf="authState.hasPrivilege('txn_quick_sales', 'add')" type="button" class="save-btn save-wide" (click)="saveBill()" title="Press Esc to Save & Print">
         Save & print (Esc)
       </button>
     </div>

@@ -24,6 +24,8 @@ import { NumbersOnlyDirective } from '../../../shared/directives/numbers-only.di
 import { Category } from '../models/category.model';
 import { finalize, forkJoin, Subject, takeUntil } from 'rxjs';
 import { SettingstoreService } from '../../../core/services/setting/settingstore.service';
+import { AuthStateService } from '../../../core/services/auth/auth-state.service';
+import { HasPrivilegeDirective } from '../../../shared/directives/has-privilege.directive';
 import { ProductStockViewDialogComponent } from '../../../shared/components/product-stock-view-dialog/product-stock-view-dialog.component';
 import { RecordDamageDialogComponent } from '../../../shared/components/record-damage-dialog/record-damage-dialog.component';
 import jsPDF from 'jspdf';
@@ -46,6 +48,7 @@ import * as XLSX from 'xlsx';
     MatSortModule,
     MatDialogModule,
     NumbersOnlyDirective,
+    HasPrivilegeDirective,
   ],
   templateUrl: './productmaster.component.html',
   styleUrl: './productmaster.component.css',
@@ -105,6 +108,7 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
     private settingsStore: SettingstoreService,
     private dialog: MatDialog,
     private cdr: ChangeDetectorRef,
+    public authState: AuthStateService,
   ) {
     // Product codes are free-text but typically numeric ("1", "2", ... "10") -
     // plain string sort would put "10" before "2". Sort numerically when both

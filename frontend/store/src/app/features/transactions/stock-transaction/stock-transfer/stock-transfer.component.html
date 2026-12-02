@@ -134,6 +134,7 @@
                   <th mat-header-cell *matHeaderCellDef>Action</th>
                   <td  class="text-center" mat-cell *matCellDef="let element">
                      <a
+                    *ngIf="authState.hasPrivilege('txn_stock_transfer', 'add')"
                     (click)="movetoaddstocktransfer()"
                     class="btn btn-theme-light btn-xs btn-icon waves-effect waves-light"
                     data-toggle="tooltip"

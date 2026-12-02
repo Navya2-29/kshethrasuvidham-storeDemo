@@ -1,0 +1,127 @@
+<div class="priv-page-wrapper">
+  <div class="priv-header-bar">
+    <div class="header-left">
+      <h1 class="header-title">User Privileges</h1>
+      <div class="breadcrumbs">
+        <span>Masters</span>
+        <span class="separator">&gt;</span>
+        <span class="current">User Privileges</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="priv-card">
+    <div class="priv-toolbar">
+      <div class="user-picker">
+        <label for="priv_user_select">Select User</label>
+        <select
+          id="priv_user_select"
+          class="user-select"
+          [(ngModel)]="selectedUserId"
+          (change)="onUserChange()"
+          [disabled]="loadingUsers || loadingPrivileges"
+        >
+          <option [ngValue]="null">-- Select User --</option>
+          <option *ngFor="let u of users" [ngValue]="u.id">
+            {{ u.username }} ({{ u.role_name || u.role }})
+          </option>
+        </select>
+        <span class="role-badge" *ngIf="selectedUserRole">{{ selectedUserRole }}</span>
+      </div>
+
+      <div class="toolbar-actions" *ngIf="selectedUserId && !loadingPrivileges">
+        <button type="button" class="btn-outline" (click)="grantAll()">Grant All</button>
+        <button type="button" class="btn-outline" (click)="viewOnlyAll()">View Only</button>
+        <button type="button" class="btn-outline btn-danger-outline" (click)="clearAll()">Clear All</button>
+        <button type="button" class="btn-primary-save" (click)="savePrivileges()" [disabled]="saving">
+          {{ saving ? 'Saving...' : 'Save Privileges' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="priv-hint" *ngIf="selectedUserId">
+      Turning <strong>View</strong> OFF hides the screen from the user's sidebar menu and blocks direct URL/API access.
+      Enabling <strong>Add</strong>, <strong>Edit</strong>, or <strong>Delete</strong> automatically enables <strong>View</strong>.
+    </div>
+
+    <div class="loading-box" *ngIf="loadingUsers || loadingPrivileges">
+      Loading user privileges...
+    </div>
+
+    <div class="table-scroll" *ngIf="!loadingUsers && !loadingPrivileges && selectedUserId">
+      <table class="priv-table">
+        <thead>
+          <tr>
+            <th class="col-feature">Feature</th>
+            <th class="col-check">View</th>
+            <th class="col-check">Add</th>
+            <th class="col-check">Edit</th>
+            <th class="col-check">Delete</th>
+            <th class="col-check">All</th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let grp of groups">
+            <tr class="group-row">
+              <td colspan="6">{{ grp.name }}</td>
+            </tr>
+            <tr *ngFor="let row of grp.items" class="feature-row">
+              <td class="col-feature">{{ row.label }}</td>
+
+              <td class="col-check">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="row.can_view"
+                  (change)="onViewToggle(row)"
+                  [disabled]="!supports(row, 'view')"
+                />
+              </td>
+
+              <td class="col-check">
+                <ng-container *ngIf="supports(row, 'add'); else naDash">
+                  <input
+                    type="checkbox"
+                    [(ngModel)]="row.can_add"
+                    (change)="onActionToggle(row, 'add')"
+                  />
+                </ng-container>
+              </td>
+
+              <td class="col-check">
+                <ng-container *ngIf="supports(row, 'edit'); else naDash">
+                  <input
+                    type="checkbox"
+                    [(ngModel)]="row.can_edit"
+                    (change)="onActionToggle(row, 'edit')"
+                  />
+                </ng-container>
+              </td>
+
+              <td class="col-check">
+                <ng-container *ngIf="supports(row, 'delete'); else naDash">
+                  <input
+                    type="checkbox"
+                    [(ngModel)]="row.can_delete"
+                    (change)="onActionToggle(row, 'delete')"
+                  />
+                </ng-container>
+              </td>
+
+              <td class="col-check">
+                <input
+                  type="checkbox"
+                  [checked]="isRowAllChecked(row)"
+                  (change)="toggleRowAll(row, $any($event.target).checked)"
+                />
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+
+    <ng-template #naDash>
+      <span class="na-dash">—</span>
+    </ng-template>
+  </div>
+</div>

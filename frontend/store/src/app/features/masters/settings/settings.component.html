@@ -2,8 +2,10 @@
   <app-master-layout title="Details" formTitle="Client Configuration">
     <!-- LEFT SIDE FORM -->
     <div form>
-      <app-dynamic-form [form]="form" [fields]="fields" [editMode]="true" [loading]="loading" (submit)="save($event)"
-        (cancel)="reset()">
+      <app-dynamic-form [form]="form" [fields]="fields" [editMode]="true" [loading]="loading"
+        [canAdd]="authState.hasPrivilege('master_settings', 'edit')"
+        [canEdit]="authState.hasPrivilege('master_settings', 'edit')"
+        (submit)="save($event)" (cancel)="reset()">
       </app-dynamic-form>
     </div>
 
@@ -77,7 +79,7 @@
         </div>
 
         <!-- ACTION BUTTON -->
-        <button type="button" class="update-btn" (click)="save(form.value)">
+        <button *ngIf="authState.hasPrivilege('master_settings', 'edit')" type="button" class="update-btn" (click)="save(form.value)">
           <span>Save &amp; Update Settings</span>
           <svg class="dropdown-caret" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
             <path d="M7 10l5 5 5-5z" />

@@ -1,5 +1,6 @@
+import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, OnChanges, OnInit, SimpleChanges, ViewEncapsulation } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, Validators } from '@angular/forms';
 import { MasterService } from '../../../core/services/masters/master.service';
 import { USER_FIELDS } from '../models/user.fields';
 import { DynamicFormComponent } from '../../../shared/components/dynamic-form/dynamic-form.component';
@@ -7,12 +8,40 @@ import { DynamicTableComponent } from '../../../shared/components/dynamic-table/
 import { MasterLayoutComponent } from '../master-layout/master-layout.component';
 import { USER_COLUMNS } from '../models/user.columns';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
+import { HasPrivilegeDirective } from '../../../shared/directives/has-privilege.directive';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PrivilegeRow } from '../user-privileges/user-privileges.component';
+
+const DEFAULT_PRIVILEGE_FEATURES = [
+  { key: 'dashboard', label: 'Dashboard', group: 'Dashboard', actions: ['view'] },
+  { key: 'master_supplier', label: 'Supplier Details', group: 'Masters', actions: ['view', 'add', 'edit', 'delete'] },
+  { key: 'master_category', label: 'Category Master', group: 'Masters', actions: ['view', 'add', 'edit', 'delete'] },
+  { key: 'master_product', label: 'Product Master', group: 'Masters', actions: ['view', 'add', 'edit', 'delete'] },
+  { key: 'master_book', label: 'Author / Publisher Master', group: 'Masters', actions: ['view', 'add', 'edit', 'delete'] },
+  { key: 'master_user', label: 'User Management', group: 'Masters', actions: ['view', 'add', 'edit', 'delete'] },
+  { key: 'master_settings', label: 'Settings', group: 'Masters', actions: ['view', 'edit'] },
+  { key: 'txn_opening', label: 'Opening Stock', group: 'Transactions', actions: ['view', 'add', 'edit', 'delete'] },
+  { key: 'txn_direct_entry', label: 'Direct Entry', group: 'Transactions', actions: ['view', 'add', 'edit', 'delete'] },
+  { key: 'txn_purchase', label: 'Purchase', group: 'Transactions', actions: ['view', 'add', 'edit', 'delete'] },
+  { key: 'txn_purchase_return', label: 'Purchase Return List', group: 'Transactions', actions: ['view'] },
+  { key: 'txn_damage', label: 'Damage List', group: 'Transactions', actions: ['view', 'add', 'delete'] },
+  { key: 'txn_stock_transfer', label: 'Stock Transfer', group: 'Transactions', actions: ['view', 'add'] },
+  { key: 'txn_quick_sales', label: 'Quick Sales', group: 'Transactions', actions: ['view', 'add'] },
+  { key: 'txn_sales_list', label: 'Sales List', group: 'Transactions', actions: ['view', 'delete'] },
+  { key: 'txn_cancelled_sales', label: 'Cancelled Bills', group: 'Transactions', actions: ['view'] },
+  { key: 'txn_sales', label: 'Sales', group: 'Transactions', actions: ['view', 'add', 'delete'] },
+  { key: 'report_sales', label: 'Sales Report', group: 'Reports', actions: ['view'] },
+  { key: 'report_sales_bill', label: 'Sales Bill Register', group: 'Reports', actions: ['view'] },
+  { key: 'report_item_sales', label: 'Item-Wise Sales Report', group: 'Reports', actions: ['view'] },
+  { key: 'report_purchase', label: 'Purchase Report', group: 'Reports', actions: ['view'] },
+  { key: 'report_purchase_bill', label: 'Purchase Bill Register', group: 'Reports', actions: ['view'] },
+  { key: 'report_purchase_return', label: 'Purchase Return Report', group: 'Reports', actions: ['view'] },
+];
 
 @Component({
   selector: 'app-user',
   standalone: true,
-  imports: [DynamicFormComponent,DynamicTableComponent,MasterLayoutComponent],
+  imports: [CommonModule, FormsModule, DynamicFormComponent, DynamicTableComponent, MasterLayoutComponent, HasPrivilegeDirective],
   templateUrl: './user.component.html',
   styleUrl: './user.component.css',
   encapsulation: ViewEncapsulation.None,
@@ -38,9 +67,23 @@ export class UserComponent implements OnInit {
   loggedUser: any;
   roleOptions: { label: string; value: any }[] = [];
 
+  featureCatalog: any[] = [...DEFAULT_PRIVILEGE_FEATURES];
+  privilegeRows: PrivilegeRow[] = [];
+  privilegeGroups: { name: string; items: PrivilegeRow[] }[] = [];
+  loadingPrivileges = false;
+
   get isAdminOrSuperAdmin(): boolean {
-    const role = (this.authState.role() || this.authState.user()?.role || '').toUpperCase();
-    return role === 'ADMIN' || role === 'SUPER_ADMIN';
+    const role = (this.authState.role() || this.authState.user()?.role || '')
+      .toUpperCase()
+      .replace(/[\s_-]+/g, '');
+    return role === 'ADMIN' || role === 'SUPERADMIN';
+  }
+
+  get selectedRoleName(): string {
+    const rid = this.form?.get('role_id')?.value;
+    if (!rid) return '';
+    const match = this.roleOptions.find((r) => String(r.value) === String(rid));
+    return (match?.label || '').toUpperCase();
   }
 
   // =========================
@@ -49,7 +92,7 @@ export class UserComponent implements OnInit {
   constructor(
     private fb: FormBuilder,
     private userService: MasterService,
-    private authState: AuthStateService,
+    public authState: AuthStateService,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -61,9 +104,22 @@ export class UserComponent implements OnInit {
     this.loggedUser = this.authState.role();
 
     this.buildForm();
-this.updatePasswordValidator();
+    this.updatePasswordValidator();
     this.loadRoles();   // ONLY ONCE
     this.loadUsers();   // ONLY ONCE
+
+    this.buildBlankPrivileges();
+    if (this.isAdminOrSuperAdmin) {
+      this.loadFeatureCatalog();
+      this.form.get('role_id')?.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => {
+          if (!this.editMode && this.selectedRoleName === 'ADMIN') {
+            this.grantAllPrivileges();
+          }
+          this.cdr.markForCheck();
+        });
+    }
   }
 
   // =========================
@@ -169,6 +225,16 @@ this.updatePasswordValidator();
       delete payload.password;
     }
 
+    if (this.isAdminOrSuperAdmin && this.selectedRoleName !== 'SUPER_ADMIN' && this.privilegeRows.length) {
+      payload.privileges = this.privilegeRows.map((f) => ({
+        feature_key: f.key,
+        can_view: f.can_view,
+        can_add: f.can_add,
+        can_edit: f.can_edit,
+        can_delete: f.can_delete,
+      }));
+    }
+
     const request$ =
       this.editMode && this.editId
         ? this.userService.updateUser(this.editId, payload)
@@ -177,7 +243,12 @@ this.updatePasswordValidator();
     request$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.afterSave(),
+        next: (res: any) => {
+          if (this.editMode && this.editId === this.authState.user()?.id && res?.privileges) {
+            this.authState.updatePrivileges(res.privileges);
+          }
+          this.afterSave();
+        },
         error: () => {
           this.loading = false;
           this.cdr.markForCheck();
@@ -216,6 +287,10 @@ this.updatePasswordValidator();
     });
 
     this.updateFields();
+
+    if (this.isAdminOrSuperAdmin && row?.id) {
+      this.loadPrivilegesForUser(row.id);
+    }
   }
 
   // =========================
@@ -239,6 +314,169 @@ this.updatePasswordValidator();
 
     this.form.reset();
     this.updateFields();
+    this.buildBlankPrivileges();
+    this.cdr.markForCheck();
+  }
+
+  // =========================
+  // USER PRIVILEGES MATRIX
+  // =========================
+  private loadFeatureCatalog(): void {
+    this.userService.getPrivilegeFeatures()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res: any) => {
+          this.featureCatalog = res?.features || [];
+          if (!this.editMode) {
+            this.buildBlankPrivileges();
+          }
+          this.cdr.markForCheck();
+        },
+        error: () => {},
+      });
+  }
+
+  private loadPrivilegesForUser(userId: number): void {
+    this.loadingPrivileges = true;
+    this.cdr.markForCheck();
+    this.userService.getUserPrivileges(userId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res: any) => {
+          this.privilegeRows = (res?.features || []).map((f: any) => ({
+            key: f.key,
+            label: f.label,
+            group: f.group,
+            actions: f.actions || ['view'],
+            can_view: Boolean(f.can_view),
+            can_add: Boolean(f.can_add),
+            can_edit: Boolean(f.can_edit),
+            can_delete: Boolean(f.can_delete),
+          }));
+          this.rebuildPrivilegeGroups();
+          this.loadingPrivileges = false;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.loadingPrivileges = false;
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  private buildBlankPrivileges(): void {
+    this.privilegeRows = (this.featureCatalog || []).map((f: any) => ({
+      key: f.key,
+      label: f.label,
+      group: f.group,
+      actions: f.actions || ['view'],
+      can_view: false,
+      can_add: false,
+      can_edit: false,
+      can_delete: false,
+    }));
+    this.rebuildPrivilegeGroups();
+  }
+
+  private rebuildPrivilegeGroups(): void {
+    const order = ['Dashboard', 'Masters', 'Transactions', 'Reports'];
+    const map = new Map<string, PrivilegeRow[]>();
+    for (const row of this.privilegeRows) {
+      if (!map.has(row.group)) map.set(row.group, []);
+      map.get(row.group)!.push(row);
+    }
+    this.privilegeGroups = Array.from(map.entries())
+      .sort((a, b) => {
+        const ia = order.indexOf(a[0]);
+        const ib = order.indexOf(b[0]);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      })
+      .map(([name, items]) => ({ name, items }));
+  }
+
+  supportsPrivilegeAction(row: PrivilegeRow, action: 'view' | 'add' | 'edit' | 'delete'): boolean {
+    return row.actions.includes(action);
+  }
+
+  onPrivilegeViewToggle(row: PrivilegeRow): void {
+    if (!row.can_view) {
+      row.can_add = false;
+      row.can_edit = false;
+      row.can_delete = false;
+    }
+  }
+
+  onPrivilegeActionToggle(row: PrivilegeRow, action: 'add' | 'edit' | 'delete'): void {
+    const enabled =
+      (action === 'add' && row.can_add) ||
+      (action === 'edit' && row.can_edit) ||
+      (action === 'delete' && row.can_delete);
+    if (enabled) {
+      row.can_view = true;
+    }
+  }
+
+  isPrivilegeRowAllChecked(row: PrivilegeRow): boolean {
+    return row.actions.every((a) => {
+      if (a === 'view') return row.can_view;
+      if (a === 'add') return row.can_add;
+      if (a === 'edit') return row.can_edit;
+      if (a === 'delete') return row.can_delete;
+      return true;
+    });
+  }
+
+  togglePrivilegeRowAll(row: PrivilegeRow, checked: boolean): void {
+    row.can_view = checked && this.supportsPrivilegeAction(row, 'view');
+    row.can_add = checked && this.supportsPrivilegeAction(row, 'add');
+    row.can_edit = checked && this.supportsPrivilegeAction(row, 'edit');
+    row.can_delete = checked && this.supportsPrivilegeAction(row, 'delete');
+  }
+
+  grantAllPrivileges(): void {
+    this.privilegeRows.forEach((row) => this.togglePrivilegeRowAll(row, true));
+  }
+
+  viewOnlyAllPrivileges(): void {
+    this.privilegeRows.forEach((row) => {
+      row.can_view = this.supportsPrivilegeAction(row, 'view');
+      row.can_add = false;
+      row.can_edit = false;
+      row.can_delete = false;
+    });
+  }
+
+  clearAllPrivileges(): void {
+    this.privilegeRows.forEach((row) => this.togglePrivilegeRowAll(row, false));
+  }
+
+  savePrivilegesOnly(): void {
+    if (!this.editId || this.loading || this.selectedRoleName === 'SUPER_ADMIN') return;
+    this.loading = true;
+    const payload = this.privilegeRows.map((f) => ({
+      feature_key: f.key,
+      can_view: f.can_view,
+      can_add: f.can_add,
+      can_edit: f.can_edit,
+      can_delete: f.can_delete,
+    }));
+
+    this.userService
+      .saveUserPrivileges(this.editId, payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res: any) => {
+          this.loading = false;
+          if (this.editId === this.authState.user()?.id && res?.privileges) {
+            this.authState.updatePrivileges(res.privileges);
+          }
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.loading = false;
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   private updatePasswordValidator(): void {

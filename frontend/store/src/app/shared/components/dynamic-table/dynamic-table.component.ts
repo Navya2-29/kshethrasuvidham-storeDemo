@@ -14,11 +14,13 @@ import { MatIconModule } from '@angular/material/icon';
   styleUrl: './dynamic-table.component.css'
 })
 export class DynamicTableComponent implements AfterViewInit {
-   @Input() columns: any[] = [];
+  @Input() columns: any[] = [];
   @Input() data: any[] = [];
+  @Input() canEdit = true;
+  @Input() canDelete = true;
 
- @Output() edit = new EventEmitter<any>();
-@Output() delete = new EventEmitter<number>();
+  @Output() edit = new EventEmitter<any>();
+  @Output() delete = new EventEmitter<number>();
 
   dataSource = new MatTableDataSource<any>();
 
@@ -32,7 +34,7 @@ export class DynamicTableComponent implements AfterViewInit {
     this.displayedColumns = [
       'index',
       ...this.columns.map((c) => c.columnDef),
-      'action',
+      ...(this.canEdit || this.canDelete ? ['action'] : []),
     ];
   }
 

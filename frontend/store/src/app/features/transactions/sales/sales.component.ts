@@ -61,7 +61,7 @@ showReceipt = false;
   constructor(
     private fb: FormBuilder,
     private salesService: MasterService,
-    private authState: AuthStateService,
+    public authState: AuthStateService,
     private cdr: ChangeDetectorRef,
     private notification: SnackbarService,
   ) {

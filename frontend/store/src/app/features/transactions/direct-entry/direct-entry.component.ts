@@ -126,7 +126,7 @@ export class DirectEntryComponent implements OnInit, OnDestroy {
   constructor(
     private fb: FormBuilder,
     private masterService: MasterService,
-    private authState: AuthStateService,
+    public authState: AuthStateService,
     private settingsStore: SettingstoreService,
   ) { }
 

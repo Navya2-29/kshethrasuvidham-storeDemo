@@ -178,6 +178,7 @@
           <!-- Form Actions -->
           <div class="form-actions">
             <button
+              *ngIf="editId !== null ? authState.hasPrivilege('txn_opening', 'edit') : authState.hasPrivilege('txn_opening', 'add')"
               type="submit"
               class="btn-save"
               [disabled]="openingForm.invalid || isSaving"
@@ -323,6 +324,7 @@
                 <div class="action-btn-group">
                   <!-- Edit -->
                   <button
+                    *ngIf="authState.hasPrivilege('txn_opening', 'edit')"
                     type="button"
                     class="btn-action edit"
                     (click)="editRow(element)"
@@ -335,6 +337,7 @@
                   </button>
                   <!-- Delete -->
                   <button
+                    *ngIf="authState.hasPrivilege('txn_opening', 'delete')"
                     type="button"
                     class="btn-action delete"
                     (click)="deleteRow(element)"
