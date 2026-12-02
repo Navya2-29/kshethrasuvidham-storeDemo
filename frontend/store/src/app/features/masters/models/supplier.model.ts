@@ -9,4 +9,5 @@ export interface Supplier {
   email?: string;
   website?: string;
   gst_number?: string;
+  is_locked?: number | boolean;
 }

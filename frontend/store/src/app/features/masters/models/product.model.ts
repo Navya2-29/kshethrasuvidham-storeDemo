@@ -36,6 +36,7 @@ export interface Product {
   created_at?: string;
   updated_at?: string;
   current_stock?: number;
+  is_locked?: number | boolean;
 }
   export interface ProductPayload {
   product_code: string;
