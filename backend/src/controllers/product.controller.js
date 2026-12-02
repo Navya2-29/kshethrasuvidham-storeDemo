@@ -189,7 +189,12 @@ async function fetchProducts({ activeOnly }) {
        u.username AS created_by_name,
        p.created_at,
        p.updated_at,
-       COALESCE(s.qty, 0) + COALESCE(s.free_qty, 0) - COALESCE(s.damaged_qty, 0) AS current_stock
+       COALESCE(s.qty, 0) + COALESCE(s.free_qty, 0) - COALESCE(s.damaged_qty, 0) AS current_stock,
+       CASE
+         WHEN EXISTS (SELECT 1 FROM purchase_items pi WHERE pi.product_id = p.id)
+           OR EXISTS (SELECT 1 FROM sales_items si WHERE si.product_id = p.id)
+         THEN 1 ELSE 0
+       END AS is_locked
 FROM products p
 JOIN categories c ON p.category_id = c.id
 LEFT JOIN suppliers sup ON p.supplier_id = sup.id
@@ -260,6 +265,18 @@ exports.getProductsReport = async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 };
+
+async function isProductUsedInSalesOrPurchase(connOrDb, productId) {
+  const [[row]] = await connOrDb.query(
+    `SELECT CASE
+       WHEN EXISTS (SELECT 1 FROM purchase_items WHERE product_id = ?)
+         OR EXISTS (SELECT 1 FROM sales_items WHERE product_id = ?)
+       THEN 1 ELSE 0
+     END AS is_locked`,
+    [productId, productId]
+  );
+  return !!(row && row.is_locked);
+}
 
 // Check if a product has any transaction records preventing hard deletion
 async function isProductReferenced(connOrDb, productId) {
@@ -448,6 +465,13 @@ exports.updateProduct = async (req, res) => {
     try {
       await conn.beginTransaction();
 
+      if (await isProductUsedInSalesOrPurchase(conn, id)) {
+        await conn.rollback();
+        return res.status(400).json({
+          message: "Cannot edit product because sales or purchase transactions exist for this product",
+        });
+      }
+
       const primaryAuthorId = values.author_ids[0] || null;
       const primaryPublisherId = values.publisher_ids[0] || null;
 
@@ -547,6 +571,13 @@ exports.deleteProduct = async (req, res) => {
     if (!product) {
       await conn.rollback();
       return res.status(404).json({ message: "Product not found" });
+    }
+
+    if (await isProductUsedInSalesOrPurchase(conn, id)) {
+      await conn.rollback();
+      return res.status(400).json({
+        message: "Cannot delete product because sales or purchase transactions exist for this product",
+      });
     }
 
     const referenced = await isProductReferenced(conn, id);

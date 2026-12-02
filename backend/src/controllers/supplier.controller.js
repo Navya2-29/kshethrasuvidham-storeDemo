@@ -1,23 +1,50 @@
 const db = require("../config/db.config");
 
+async function isSupplierUsedInSalesOrPurchase(supplierId) {
+  const [[row]] = await db.query(
+    `SELECT CASE
+       WHEN EXISTS (SELECT 1 FROM purchase_header WHERE supplier_id = ?)
+         OR EXISTS (
+           SELECT 1
+           FROM sales_items si
+           JOIN products p ON si.product_id = p.id
+           WHERE p.supplier_id = ?
+         )
+       THEN 1 ELSE 0
+     END AS is_locked`,
+    [supplierId, supplierId]
+  );
+  return !!(row && row.is_locked);
+}
+
 // GET all suppliers
 const getAllSuppliers = async (req, res) => {
   try {
     const [rows] = await db.query(`
       SELECT 
-        id,
-        supplier_code,
-        supplier_name,
-        contact_person,
-        mobile_number,
-        office_number, 
-        email,
-        website,
-        address,
-        gst_number
-      FROM suppliers 
-      WHERE is_active = 1 
-      ORDER BY id DESC
+        s.id,
+        s.supplier_code,
+        s.supplier_name,
+        s.contact_person,
+        s.mobile_number,
+        s.office_number, 
+        s.email,
+        s.website,
+        s.address,
+        s.gst_number,
+        CASE
+          WHEN EXISTS (SELECT 1 FROM purchase_header ph WHERE ph.supplier_id = s.id)
+            OR EXISTS (
+              SELECT 1
+              FROM sales_items si
+              JOIN products p ON si.product_id = p.id
+              WHERE p.supplier_id = s.id
+            )
+          THEN 1 ELSE 0
+        END AS is_locked
+      FROM suppliers s
+      WHERE s.is_active = 1 
+      ORDER BY s.id DESC
     `);
 
     res.json(  
@@ -97,6 +124,12 @@ const updateSupplier = async (req, res) => {
   try {
     const { id } = req.params;
 
+    if (await isSupplierUsedInSalesOrPurchase(id)) {
+      return res.status(400).json({
+        message: "Cannot edit supplier because sales or purchase transactions exist for this supplier",
+      });
+    }
+
     const {
       supplier_code,
       supplier_name,
@@ -163,6 +196,12 @@ const updateSupplier = async (req, res) => {
 const deleteSupplier = async (req, res) => {
   try {
     const { id } = req.params;
+
+    if (await isSupplierUsedInSalesOrPurchase(id)) {
+      return res.status(400).json({
+        message: "Cannot delete supplier because sales or purchase transactions exist for this supplier",
+      });
+    }
 
     await db.query(
       "UPDATE suppliers SET is_active = 0 WHERE id=?",
