@@ -167,6 +167,9 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
             if (found && qty !== 0) {
               found.current_stock = Math.max(0, (Number(found.current_stock) || 0) + qty);
             }
+            if (found && (evt.type === 'SALE_CREATED' || evt.type === 'SALE_CANCELLED')) {
+              found.is_locked = 1;
+            }
           });
           this.dataSource.data = [...this.products];
           this.cdr.markForCheck();
@@ -405,10 +408,16 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
       });
   }
 
+  isProductLocked(product?: Product | null): boolean {
+    return !!(product && (product.is_locked === 1 || product.is_locked === true));
+  }
+
   /* ===================================================
      EDIT
   =================================================== */
   editProduct(product: Product): void {
+    if (this.isProductLocked(product)) return;
+
     this.editMode = true;
     this.editId = product.id;
 
@@ -448,6 +457,9 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
   =================================================== */
   deleteProduct(id?: number): void {
     if (!id) return;
+
+    const existing = this.products.find((p) => p.id === id);
+    if (this.isProductLocked(existing)) return;
 
     if (!confirm('Delete this product?')) return;
 
