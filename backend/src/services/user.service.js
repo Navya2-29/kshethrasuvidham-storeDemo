@@ -53,8 +53,8 @@ async function freeInactiveUser(connOrDb, userId) {
     await connOrDb.query(
       `UPDATE users 
        SET username = CONCAT(username, '_del_', id),
-           email = CONCAT(id, '_del_', email),
-           mobile_number = CONCAT(id, '_del_', mobile_number)
+           email = CASE WHEN email IS NOT NULL THEN CONCAT(id, '_del_', email) ELSE NULL END,
+           mobile_number = CASE WHEN mobile_number IS NOT NULL THEN CONCAT(id, '_del_', mobile_number) ELSE NULL END
        WHERE id = ?`,
       [userId]
     );
