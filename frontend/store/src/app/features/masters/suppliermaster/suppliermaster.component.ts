@@ -102,8 +102,14 @@ export class SuppliermasterComponent implements OnInit, OnDestroy {
       });
   }
 
+  isSupplierLocked = (supplier: Supplier): boolean => {
+    return supplier?.is_locked === 1 || supplier?.is_locked === true;
+  };
+
   //  EDIT
   editSupplier(data: Supplier) {
+    if (this.isSupplierLocked(data)) return;
+
     this.editMode = true;
     this.editId = data.id ?? null;
 
@@ -112,6 +118,9 @@ export class SuppliermasterComponent implements OnInit, OnDestroy {
 
   //  DELETE
   deleteSupplier(id: number) {
+    const existing = this.suppliers.find((s) => s.id === id);
+    if (existing && this.isSupplierLocked(existing)) return;
+
     if (!confirm('Delete this supplier?')) return;
 
     this.loading = true;

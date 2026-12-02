@@ -18,6 +18,8 @@ export class DynamicTableComponent implements AfterViewInit {
   @Input() data: any[] = [];
   @Input() canEdit = true;
   @Input() canDelete = true;
+  @Input() isRowLocked?: (row: any) => boolean;
+  @Input() lockMessage = 'Locked: used in sales or purchase';
 
   @Output() edit = new EventEmitter<any>();
   @Output() delete = new EventEmitter<number>();
@@ -47,11 +49,20 @@ export class DynamicTableComponent implements AfterViewInit {
     const value = (event.target as HTMLInputElement).value;
     this.dataSource.filter = value.trim().toLowerCase();
   }
-  onEdit(row: any) {
-  this.edit.emit(row); // full object
-}
+  isLocked(row: any): boolean {
+    if (this.isRowLocked) {
+      return !!this.isRowLocked(row);
+    }
+    return row?.is_locked === 1 || row?.is_locked === true;
+  }
 
-onDelete(row: any) {
-  this.delete.emit(row.id); // only id
-}
+  onEdit(row: any) {
+    if (this.isLocked(row)) return;
+    this.edit.emit(row); // full object
+  }
+
+  onDelete(row: any) {
+    if (this.isLocked(row)) return;
+    this.delete.emit(row.id); // only id
+  }
 }

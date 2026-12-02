@@ -27,6 +27,8 @@
       <app-dynamic-table [columns]="columns" [data]="suppliers"
         [canEdit]="authState.hasPrivilege('master_supplier', 'edit')"
         [canDelete]="authState.hasPrivilege('master_supplier', 'delete')"
+        [isRowLocked]="isSupplierLocked"
+        lockMessage="Edit and delete are not available because sales or purchase exist for this supplier"
         (edit)="editSupplier($event)"
         (delete)="deleteSupplier($event)">
       </app-dynamic-table>
