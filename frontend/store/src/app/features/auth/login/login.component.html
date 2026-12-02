@@ -1,99 +1,208 @@
-<div class="login-page" *ngIf="settings$ | async as settings">
-  <!-- BRAND / ART PANEL -->
-  <div class="brand-panel">
-    <div class="brand-panel__shape brand-panel__shape--1"></div>
-    <div class="brand-panel__shape brand-panel__shape--2"></div>
-    <div class="brand-panel__shape brand-panel__shape--3"></div>
-
-    <div class="brand-panel__content">
-      <div class="brand-emblem">
-        <img
-          [src]="settings?.logo ? getImageUrl(settings.logo) : 'assets/logo.png'"
-          alt="Logo"
-        />
+<div class="login-shell" *ngIf="{ settings: (settings$ | async) } as vm">
+  <div class="login-container">
+    <!-- LEFT BRAND PANEL -->
+    <div class="brand-panel">
+      <div class="brand-rings" aria-hidden="true">
+        <span class="brand-ring brand-ring--outer"></span>
+        <span class="brand-ring brand-ring--inner"></span>
       </div>
-      <h1 class="brand-name">{{ settings.client_name }}</h1>
-      <p class="brand-tagline">Store Management System</p>
-    </div>
-  </div>
 
-  <!-- LOGIN FORM PANEL -->
-  <div class="form-panel">
-    <form class="login-card" [formGroup]="loginForm">
-      <div class="login-card__overlay" *ngIf="loading()">
+      <div class="brand-pill">
+        <svg class="brand-pill__icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2L2 7v2h20V7L12 2zm-7 9v7H3v2h18v-2h-2v-7h-2v7h-4v-7h-2v7H7v-7H5z" />
+        </svg>
+        <span>TEMPLE MANAGEMENT SYSTEM</span>
+      </div>
+
+      <div class="brand-center">
+        <div class="brand-emblem">
+          <div class="brand-emblem__inner">
+            <img
+              [src]="vm.settings?.logo ? getImageUrl(vm.settings.logo) : 'assets/images/logo.png'"
+              (error)="$any($event.target).src = 'assets/images/logo.png'"
+              alt="Temple Logo"
+            />
+          </div>
+        </div>
+
+        <h1 class="brand-name">{{ vm.settings?.client_name || 'Kshethrasuvidham' }}</h1>
+
+        <div class="brand-ornament" aria-hidden="true">
+          <span class="brand-ornament__line brand-ornament__line--left"></span>
+          <svg class="brand-ornament__icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z" />
+          </svg>
+          <span class="brand-ornament__line brand-ornament__line--right"></span>
+        </div>
+
+        <p class="brand-subtitle">Smart Temple Management Solution</p>
+        <p class="brand-desc">
+          Simplifying temple operations through secure, efficient and intelligent counter management.
+        </p>
+      </div>
+
+      <div class="brand-footer">
+        <span class="brand-footer__dot"></span>
+        <span>Counter Management Portal</span>
+      </div>
+    </div>
+
+    <!-- RIGHT LOGIN FORM PANEL -->
+    <div class="form-panel">
+      <div class="form-panel__overlay" *ngIf="loading()">
         <mat-progress-spinner diameter="42" mode="indeterminate"></mat-progress-spinner>
       </div>
 
-      <div class="login-card__logo">
-        <img
-          [src]="settings?.logo ? getImageUrl(settings.logo) : 'assets/logo.png'"
-          alt="Logo"
-        />
-      </div>
-
-      <h2 class="login-card__title">Welcome Back</h2>
-      <p class="login-card__subtitle">Sign in to continue</p>
-
-      <div class="field">
-        <label class="field__label" for="username">Username</label>
-        <div class="field__control">
-          <span class="material-icons field__icon">person</span>
-          <input
-            id="username"
-            #usernameInput
-            type="text"
-            class="field__input"
-            placeholder="Enter your username"
-            formControlName="username"
-            (keydown.enter)="focusPassword()"
-          />
-        </div>
-        <span
-          class="field__error"
-          *ngIf="loginForm.get('username')?.invalid && loginForm.get('username')?.touched"
-        >
-          Username is required
+      <div class="form-top-bar">
+        <span class="version-pill">
+          <span class="version-pill__dot"></span>
+          Version 1.0
         </span>
       </div>
 
-      <div class="field">
-        <label class="field__label" for="password">Password</label>
-        <div class="field__control">
-          <span class="material-icons field__icon">lock</span>
-          <input
-            id="password"
-            #passwordInput
-            [type]="hidePassword() ? 'password' : 'text'"
-            class="field__input"
-            placeholder="Enter your password"
-            formControlName="password"
-            (keydown.enter)="onLogin()"
-          />
-          <button
-            type="button"
-            class="field__toggle"
-            tabindex="-1"
-            (click)="togglePassword()"
+      <form class="login-form-box" [formGroup]="loginForm">
+        <div class="kshethra-banner" aria-label="Kshethrasuvidham Software for Temple Administration">
+          <span class="kshethra-banner__ml">ക്ഷേത്രസുവിധം</span>
+          <span class="kshethra-banner__tag">SOFTWARE FOR TEMPLE ADMINISTRATION</span>
+          <span class="kshethra-banner__en">Kshethrasuvidham</span>
+        </div>
+
+        <div class="form-eyebrow">
+          <svg class="form-eyebrow__icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.5 14l-3.5-3.5 1.41-1.41L10.5 12.17l5.09-5.09L17 8.5 10.5 15z" />
+          </svg>
+          <span>SECURE COUNTER ACCESS</span>
+        </div>
+
+        <h2 class="form-title">Login</h2>
+        <p class="form-subtitle">
+          Please enter your login credentials to access your counter dashboard.
+        </p>
+
+        <!-- LOGIN ID FIELD -->
+        <div class="field-group">
+          <div
+            class="underline-field"
+            [class.underline-field--error]="loginForm.get('username')?.invalid && loginForm.get('username')?.touched"
           >
-            <span class="material-icons">{{ hidePassword() ? "visibility_off" : "visibility" }}</span>
-          </button>
-        </div>
-        <span
-          class="field__error"
-          *ngIf="loginForm.get('password')?.invalid && loginForm.get('password')?.touched"
-        >
-          Password is required
-        </span>
-      </div>
+            <span class="underline-field__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+            </span>
 
-      <button
-        type="button"
-        class="login-card__submit"
-        [disabled]="loading()"
-        (click)="onLogin()"
-      >
-        {{ loading() ? "Signing in…" : "Login" }}
-      </button>
-    </form>
+            <div class="underline-field__input-wrap">
+              <input
+                id="username"
+                #usernameInput
+                type="text"
+                class="underline-field__input"
+                placeholder=" "
+                autocomplete="username"
+                formControlName="username"
+                (keydown.enter)="focusPassword()"
+              />
+              <label class="underline-field__label" for="username">Login ID*</label>
+            </div>
+          </div>
+          <span
+            class="field__error"
+            *ngIf="loginForm.get('username')?.invalid && loginForm.get('username')?.touched"
+          >
+            Username is required
+          </span>
+        </div>
+
+        <!-- PASSWORD FIELD -->
+        <div class="field-group">
+          <div
+            class="underline-field"
+            [class.underline-field--error]="loginForm.get('password')?.invalid && loginForm.get('password')?.touched"
+          >
+            <span class="underline-field__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </span>
+
+            <div class="underline-field__input-wrap">
+              <input
+                id="password"
+                #passwordInput
+                [type]="hidePassword() ? 'password' : 'text'"
+                class="underline-field__input underline-field__input--with-toggle"
+                placeholder=" "
+                autocomplete="current-password"
+                formControlName="password"
+                (keydown.enter)="onLogin()"
+              />
+              <label class="underline-field__label" for="password">Password*</label>
+            </div>
+
+            <button
+              type="button"
+              class="underline-field__toggle"
+              tabindex="-1"
+              [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+              (click)="togglePassword()"
+            >
+              <span class="material-icons">{{ hidePassword() ? 'visibility_off' : 'visibility' }}</span>
+            </button>
+          </div>
+          <span
+            class="field__error"
+            *ngIf="loginForm.get('password')?.invalid && loginForm.get('password')?.touched"
+          >
+            Password is required
+          </span>
+        </div>
+
+        <button
+          type="button"
+          class="submit-btn"
+          [disabled]="loading()"
+          (click)="onLogin()"
+        >
+          <svg class="submit-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+            <polyline points="10 17 15 12 10 7"></polyline>
+            <line x1="15" y1="12" x2="3" y2="12"></line>
+          </svg>
+          <span>{{ loading() ? 'Signing in…' : 'Secure Login' }}</span>
+          <svg class="submit-btn__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </button>
+
+        <div class="security-note">
+          <svg class="security-note__icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" />
+          </svg>
+          <span>Authorized personnel access only. Your session is protected.</span>
+        </div>
+      </form>
+
+      <div class="form-bottom-bar">
+        <span class="form-bottom-bar__line"></span>
+        <span class="form-bottom-bar__text">POWERED BY CUBIX SOFTWARE SOLUTIONS</span>
+        <span class="form-bottom-bar__line"></span>
+      </div>
+    </div>
   </div>
+
+  <!-- PAGE FOOTER -->
+  <footer class="page-footer">
+    <p class="page-footer__copy">&copy; Copyright 2026 | Cubix Software Solutions</p>
+    <p class="page-footer__updated">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+        <path d="M3 3v5h5"></path>
+        <path d="M12 7v5l3 2"></path>
+      </svg>
+      <span>Last Updated: 02 Dec 2026</span>
+    </p>
+  </footer>
 </div>
