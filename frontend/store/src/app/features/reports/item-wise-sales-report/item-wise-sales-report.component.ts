@@ -15,6 +15,11 @@ import { SettingService } from '../../../core/services/setting/setting.service';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import * as XLSX from 'xlsx';
+import {
+  getDisplayPaymentMode,
+  matchesPaymentFilter,
+  PaymentEntry,
+} from '../../../core/utils/payment.util';
 
 export interface ItemWiseRow {
   item_id?: number;
@@ -22,6 +27,7 @@ export interface ItemWiseRow {
   product_name: string;
   quantity: number;
   payment_mode: string;
+  payments?: PaymentEntry[];
   username: string;
   receipt_date: string;
   discount_amount: number;
@@ -255,7 +261,7 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
         const inv = s.invoice_no || '-';
         const user =
           s.cashier_name || s.username || s.user_name || s.created_by_name || defaultUser;
-        const pMode = s.payment_mode || 'Cash';
+        const pMode = getDisplayPaymentMode(s);
         const rDate = s.receipt_date || s.created_at || '';
         const items = s.items;
 
@@ -281,6 +287,7 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
               product_name: pName,
               quantity: qty > 0 ? qty : 1,
               payment_mode: pMode,
+              payments: s.payments,
               username: user,
               receipt_date: rDate,
               discount_amount: disc,
@@ -311,6 +318,7 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
               product_name: prodName,
               quantity: prodQty,
               payment_mode: pMode,
+              payments: s.payments,
               username: user,
               receipt_date: rDate,
               discount_amount: itemDisc,
@@ -326,6 +334,7 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
             product_name: pName,
             quantity: Number(s.quantity ?? s.total_items ?? 1),
             payment_mode: pMode,
+            payments: s.payments,
             username: user,
             receipt_date: rDate,
             discount_amount: Number(s.discount_amount || 0),
@@ -353,7 +362,7 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
       }
       // Payment-wise filter
       if (this.selectedPaymentMode) {
-        if (!this.matchesPaymentMode(r.payment_mode, this.selectedPaymentMode)) {
+        if (!matchesPaymentFilter(r, this.selectedPaymentMode)) {
           return false;
         }
       }
@@ -364,14 +373,7 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
   }
 
   matchesPaymentMode(mode: string, selected: string): boolean {
-    if (!selected) return true;
-    const m = (mode || '').toLowerCase();
-    const sel = selected.toLowerCase();
-    if (sel === 'ca' || sel === 'cash') return m === 'ca' || m === 'cash';
-    if (sel === 'cd' || sel === 'card') return m === 'cd' || m === 'card';
-    if (sel === 'up' || sel === 'upi') return m === 'up' || m === 'upi';
-    if (sel === 'ch' || sel === 'cheque') return m === 'ch' || m === 'cheque';
-    return m === sel;
+    return matchesPaymentFilter(mode, selected);
   }
 
   private matchesDateRange(dateVal: any): boolean {
@@ -442,6 +444,10 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
           if (localMatch) {
             if (localMatch.items && localMatch.items.length > 0) {
               s.items = s.items && s.items.length > 0 ? s.items : localMatch.items;
+            }
+            if (localMatch.payments && localMatch.payments.length > 0 && (!s.payments || !s.payments.length)) {
+              s.payments = localMatch.payments;
+              s.payment_mode = localMatch.payment_mode || getDisplayPaymentMode(localMatch);
             }
             if (localMatch.status === 'CANCELLED') {
               s.status = 'CANCELLED';

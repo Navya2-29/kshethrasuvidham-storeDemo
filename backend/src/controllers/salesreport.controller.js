@@ -1,4 +1,11 @@
 const db = require("../config/db.config");
+const {
+  ensureSalesPaymentsSchema,
+  formatPaymentSummary,
+  classifyPaymentMode,
+  fetchPaymentsBySaleIds,
+  buildPaymentModeMatchClause,
+} = require("../utils/salesPayments.util");
 
 /**
  * 1. Sales Bill Report (with payment mode breakdown, discount, tax, totals)
@@ -6,6 +13,7 @@ const db = require("../config/db.config");
  */
 exports.getSalesReport = async (req, res) => {
   try {
+    await ensureSalesPaymentsSchema();
     const filters = req.method === "POST" ? (req.body || req.query) : req.query;
     const { from_date, to_date, payment_mode, user_id } = filters || {};
 
@@ -21,16 +29,15 @@ exports.getSalesReport = async (req, res) => {
         COALESCE(sh.gst_amount, 0) AS tax_amount,
         COALESCE(sh.bill_amount, sh.total_amount, 0) AS total_amount,
         (SELECT COUNT(*) FROM sales_items si WHERE si.sales_id = sh.id) AS total_items,
-        (SELECT STRING_AGG(
-           CONCAT(
-             COALESCE(NULLIF(si.product_name, ''), p.product_name),
-             IIF(si.qty > 1, CONCAT(' (x', CAST(CAST(si.qty AS INT) AS VARCHAR(20)), ')'), '')
-           ),
-           ', '
-         )
-         FROM sales_items si
-         LEFT JOIN products p ON si.product_id = p.id
-         WHERE si.sales_id = sh.id) AS product_names,
+        STUFF(
+          (SELECT ', ' + COALESCE(NULLIF(si.product_name, ''), p.product_name) +
+                  CASE WHEN si.qty > 1 THEN ' (x' + CAST(CAST(si.qty AS INT) AS VARCHAR(20)) + ')' ELSE '' END
+           FROM sales_items si
+           LEFT JOIN products p ON si.product_id = p.id
+           WHERE si.sales_id = sh.id
+           FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'),
+          1, 2, ''
+        ) AS product_names,
         CASE WHEN UPPER(COALESCE(sh.payment_mode, 'Cash')) LIKE '%CASH%' OR UPPER(sh.payment_mode) = 'CA' THEN COALESCE(sh.bill_amount, sh.total_amount, 0) ELSE 0 END AS cash_amount,
         CASE WHEN UPPER(sh.payment_mode) LIKE '%UPI%' OR UPPER(sh.payment_mode) = 'UP' THEN COALESCE(sh.bill_amount, sh.total_amount, 0) ELSE 0 END AS upi_amount,
         CASE WHEN UPPER(sh.payment_mode) LIKE '%CHEQUE%' OR UPPER(sh.payment_mode) LIKE '%CHQ%' OR UPPER(sh.payment_mode) = 'CH' THEN COALESCE(sh.bill_amount, sh.total_amount, 0) ELSE 0 END AS cheque_amount,
@@ -58,8 +65,9 @@ exports.getSalesReport = async (req, res) => {
     }
 
     if (payment_mode) {
-      query += ` AND sh.payment_mode = ?`;
-      params.push(payment_mode);
+      const pmClause = buildPaymentModeMatchClause(payment_mode, "sh");
+      query += pmClause.sql;
+      params.push(...pmClause.params);
     }
 
     if (user_id) {
@@ -69,7 +77,49 @@ exports.getSalesReport = async (req, res) => {
 
     query += ` ORDER BY sh.receipt_date DESC, sh.id DESC`;
 
-    const [rows] = await db.query(query, params);
+    const [rawRows] = await db.query(query, params);
+    const paymentsMap = await fetchPaymentsBySaleIds(
+      db,
+      rawRows.map((r) => r.id),
+    );
+
+    const rows = rawRows.map((r) => {
+      const rowPayments = paymentsMap.get(Number(r.id)) || [];
+      if (rowPayments.length === 0) {
+        return { ...r, payments: [] };
+      }
+
+      const buckets = {
+        cash: 0,
+        upi: 0,
+        cheque: 0,
+        morder: 0,
+        debit: 0,
+        bank: 0,
+        online: 0,
+        due: 0,
+      };
+      for (const p of rowPayments) {
+        const key = classifyPaymentMode(p.payment_mode);
+        if (buckets[key] !== undefined) {
+          buckets[key] += Number(p.amount || 0);
+        }
+      }
+
+      return {
+        ...r,
+        payments: rowPayments,
+        payment_mode: formatPaymentSummary(rowPayments, r.payment_mode),
+        cash_amount: Number(buckets.cash.toFixed(2)),
+        upi_amount: Number(buckets.upi.toFixed(2)),
+        cheque_amount: Number(buckets.cheque.toFixed(2)),
+        morder_amount: Number(buckets.morder.toFixed(2)),
+        debit_amount: Number(buckets.debit.toFixed(2)),
+        bank_amount: Number(buckets.bank.toFixed(2)),
+        online_amount: Number(buckets.online.toFixed(2)),
+        due_amount: Number(buckets.due.toFixed(2)),
+      };
+    });
 
     const totals = rows.reduce(
       (acc, r) => {
@@ -119,12 +169,14 @@ exports.getSalesReport = async (req, res) => {
  */
 exports.getItemWiseSalesReport = async (req, res) => {
   try {
+    await ensureSalesPaymentsSchema();
     const filters = req.method === "POST" ? (req.body || req.query) : req.query;
     const { from_date, to_date, product_id, payment_mode, user_id } = filters || {};
 
     let query = `
       SELECT
         si.id AS item_id,
+        sh.id AS sales_id,
         sh.invoice_no,
         si.product_id,
         si.product_name,
@@ -161,8 +213,9 @@ exports.getItemWiseSalesReport = async (req, res) => {
     }
 
     if (payment_mode) {
-      query += ` AND sh.payment_mode = ?`;
-      params.push(payment_mode);
+      const pmClause = buildPaymentModeMatchClause(payment_mode, "sh");
+      query += pmClause.sql;
+      params.push(...pmClause.params);
     }
 
     if (user_id) {
@@ -172,7 +225,19 @@ exports.getItemWiseSalesReport = async (req, res) => {
 
     query += ` ORDER BY sh.receipt_date DESC, sh.id DESC, si.id ASC`;
 
-    const [rows] = await db.query(query, params);
+    const [rawRows] = await db.query(query, params);
+    const paymentsMap = await fetchPaymentsBySaleIds(
+      db,
+      rawRows.map((r) => r.sales_id),
+    );
+    const rows = rawRows.map((r) => {
+      const rowPayments = paymentsMap.get(Number(r.sales_id)) || [];
+      return {
+        ...r,
+        payments: rowPayments,
+        payment_mode: formatPaymentSummary(rowPayments, r.payment_mode),
+      };
+    });
 
     const totalQuantity = rows.reduce((sum, r) => sum + Number(r.quantity || 0), 0);
     const totalDiscount = rows.reduce((sum, r) => sum + Number(r.discount_amount || 0), 0);

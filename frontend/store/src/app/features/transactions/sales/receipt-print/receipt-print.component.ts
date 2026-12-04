@@ -2,6 +2,12 @@ import { Component, Input, OnInit } from '@angular/core';
 import { SettingstoreService } from '../../../../core/services/setting/settingstore.service';
 import { SettingService } from '../../../../core/services/setting/setting.service';
 import { CommonModule } from '@angular/common';
+import {
+  formatCompactPaymentAmount,
+  formatPaymentSummary,
+  parsePaymentEntries,
+  PaymentEntry,
+} from '../../../../core/utils/payment.util';
 
 @Component({
   selector: 'app-receipt-print',
@@ -44,6 +50,31 @@ export class ReceiptPrintComponent implements OnInit {
       ...res,
       logo: res.logo ? this.settingService.getLogoUrl(res.logo) : '',
     };
+  }
+
+  get paymentList(): PaymentEntry[] {
+    const rawMode = String(this.bill?.payment_mode || this.bill?.header?.payment_mode || '');
+    if (this.bill?.status === 'CANCELLED' && rawMode.toUpperCase().startsWith('REFUND')) {
+      return [];
+    }
+    const billAmt = Number(this.bill?.bill_amount ?? this.bill?.header?.bill_amount ?? 0);
+    return parsePaymentEntries(this.bill, billAmt);
+  }
+
+  get paymentDisplayText(): string {
+    const rawMode = String(this.bill?.payment_mode || this.bill?.header?.payment_mode || '');
+    if (this.bill?.status === 'CANCELLED' && rawMode.toUpperCase().startsWith('REFUND')) {
+      return rawMode;
+    }
+    const entries = this.paymentList;
+    if (entries.length > 1) {
+      return formatPaymentSummary(entries, rawMode || 'Cash');
+    }
+    return rawMode || entries[0]?.payment_mode || 'Cash';
+  }
+
+  formatAmt(value: number): string {
+    return formatCompactPaymentAmount(value);
   }
 
   print(): void {

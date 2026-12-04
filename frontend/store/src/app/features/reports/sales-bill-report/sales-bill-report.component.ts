@@ -15,12 +15,19 @@ import { SettingService } from '../../../core/services/setting/setting.service';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import * as XLSX from 'xlsx';
+import {
+  getDisplayPaymentMode,
+  getModeAmountFromRecord,
+  matchesPaymentFilter,
+  PaymentEntry,
+} from '../../../core/utils/payment.util';
 
 export interface SalesBillReportRow {
   id?: number;
   invoice_no: string;
   receipt_date: string;
   payment_mode: string;
+  payments?: PaymentEntry[];
   username: string;
   cash_amount: number;
   upi_amount: number;
@@ -230,26 +237,8 @@ export class SalesBillReportComponent implements OnInit, OnDestroy {
     this.loadSales();
   }
 
-  getModeAmount(row: any, mode: string): number {
-    const pMode = (row.payment_mode || 'Cash').toUpperCase();
-    const total = Number(row.total_amount ?? row.bill_amount ?? 0);
-
-    switch (mode) {
-      case 'CASH':
-        return row.cash_amount !== undefined
-          ? Number(row.cash_amount)
-          : (pMode.includes('CASH') || pMode === 'CA' ? total : 0);
-      case 'UPI':
-        return row.upi_amount !== undefined
-          ? Number(row.upi_amount)
-          : (pMode.includes('UPI') || pMode === 'UP' ? total : 0);
-      case 'CHEQUE':
-        return row.cheque_amount !== undefined
-          ? Number(row.cheque_amount)
-          : (pMode.includes('CHEQUE') || pMode.includes('CHQ') || pMode === 'CH' ? total : 0);
-      default:
-        return 0;
-    }
+  getModeAmount(row: any, mode: 'CASH' | 'UPI' | 'CHEQUE'): number {
+    return getModeAmountFromRecord(row, mode);
   }
 
   applyFilter(): void {
@@ -269,11 +258,12 @@ export class SalesBillReportComponent implements OnInit, OnDestroy {
           id: s.id,
           invoice_no: s.invoice_no || '-',
           receipt_date: s.receipt_date || s.created_at || '',
-          payment_mode: s.payment_mode || 'Cash',
+          payment_mode: getDisplayPaymentMode(s),
+          payments: s.payments,
           username: username,
-          cash_amount: Number(s.cash_amount ?? this.getModeAmount(s, 'CASH')),
-          upi_amount: Number(s.upi_amount ?? this.getModeAmount(s, 'UPI')),
-          cheque_amount: Number(s.cheque_amount ?? this.getModeAmount(s, 'CHEQUE')),
+          cash_amount: this.getModeAmount(s, 'CASH'),
+          upi_amount: this.getModeAmount(s, 'UPI'),
+          cheque_amount: this.getModeAmount(s, 'CHEQUE'),
           discount_amount: Number(s.discount_amount || 0),
           tax_amount: Number(s.tax_amount ?? s.gst_amount ?? 0),
           total_amount: totalAmt,
@@ -286,9 +276,7 @@ export class SalesBillReportComponent implements OnInit, OnDestroy {
           }
         }
         if (this.selectedPaymentMode) {
-          const pm = (r.payment_mode || '').toLowerCase();
-          const target = this.selectedPaymentMode.toLowerCase();
-          if (!pm.includes(target) && target !== 'all') {
+          if (!matchesPaymentFilter(r, this.selectedPaymentMode)) {
             return false;
           }
         }
@@ -365,6 +353,10 @@ export class SalesBillReportComponent implements OnInit, OnDestroy {
           if (localMatch) {
             if (localMatch.items && localMatch.items.length > 0 && (!s.items || !s.items.length)) {
               s.items = localMatch.items;
+            }
+            if (localMatch.payments && localMatch.payments.length > 0 && (!s.payments || !s.payments.length)) {
+              s.payments = localMatch.payments;
+              s.payment_mode = localMatch.payment_mode || getDisplayPaymentMode(localMatch);
             }
             if (localMatch.status === 'CANCELLED') {
               s.status = 'CANCELLED';

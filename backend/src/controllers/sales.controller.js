@@ -1,6 +1,12 @@
 // sales.controller.js
 const db = require("../config/db.config");
 const { generateInvoice } = require("../services/invoiceService");
+const {
+  ensureSalesPaymentsSchema,
+  normalizePaymentsInput,
+  formatPaymentSummary,
+  fetchPaymentsBySaleIds,
+} = require("../utils/salesPayments.util");
 
 // 1️⃣ Generate Next Invoice
 exports.getNextInvoiceNo = async (req, res) => {
@@ -76,6 +82,20 @@ exports.createSale = async (req, res) => {
   let connection;
 
   try {
+    await ensureSalesPaymentsSchema();
+
+    const payments = normalizePaymentsInput(payload);
+    const billAmt = Number(payload.bill_amount || 0);
+    if (Array.isArray(payload.payments) && payload.payments.length > 0 && billAmt > 0) {
+      const paidSum = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+      if (Math.abs(paidSum - billAmt) > 1) {
+        return res.status(400).json({
+          message: `Payment total (${paidSum.toFixed(2)}) must match bill amount (${billAmt.toFixed(2)})`,
+        });
+      }
+    }
+    const paymentSummary = formatPaymentSummary(payments, payload.payment_mode);
+
     connection = await db.getConnection();
     await connection.beginTransaction();
 
@@ -114,7 +134,7 @@ exports.createSale = async (req, res) => {
         payload.customer_name,
         payload.customer_mobile,
         payload.total_amount || 0,
-        payload.payment_mode,
+        paymentSummary,
         payload.payment_mode === "ch" ? payload.cheque_date : null,
         payload.payment_mode === "ch" ? payload.cheque_no : null,
         payload.bank_name || null,
@@ -127,6 +147,27 @@ exports.createSale = async (req, res) => {
     );
 
     const salesId = result.insertId;
+
+    for (const p of payments) {
+      await connection.query(
+        `INSERT INTO sales_payments (
+          sales_id,
+          payment_mode,
+          amount,
+          cheque_date,
+          cheque_no,
+          bank_name
+        ) VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          salesId,
+          p.payment_mode,
+          p.amount,
+          p.cheque_date || null,
+          p.cheque_no || null,
+          p.bank_name || null,
+        ],
+      );
+    }
 
     // ============================
     // 3️⃣ Process Items
@@ -230,6 +271,12 @@ exports.createSale = async (req, res) => {
       `SELECT * FROM sales_items WHERE sales_id = ?`,
       [salesId],
     );
+
+    const [savedPayments] = await connection.query(
+      `SELECT id, sales_id, payment_mode, amount, cheque_date, cheque_no, bank_name
+       FROM sales_payments WHERE sales_id = ? ORDER BY id ASC`,
+      [salesId],
+    );
     // ============================
     // Commit
     // ============================
@@ -237,10 +284,12 @@ exports.createSale = async (req, res) => {
 
     res.json({
       message: "Sale saved successfully",
-       data: {
+      data: {
         ...header,
-        items
-      }
+        payment_mode: formatPaymentSummary(savedPayments, header?.payment_mode),
+        items,
+        payments: savedPayments,
+      },
     });
   } catch (err) {
     if (connection) await connection.rollback();
@@ -324,6 +373,8 @@ exports.getDepartmentStock = async (req, res) => {
 // Get All Sales (with items count and department)
 exports.getAllSales = async (req, res) => {
   try {
+    await ensureSalesPaymentsSchema();
+
     const [rows] = await db.query(`
       SELECT
         sh.id,
@@ -348,12 +399,23 @@ exports.getAllSales = async (req, res) => {
         u.username AS cashier_name,
         sh.created_at,
         (SELECT COUNT(*) FROM sales_items si WHERE si.sales_id = sh.id) AS total_items,
-        (SELECT STRING_AGG(CONCAT(si.product_name, IIF(si.qty > 1, CONCAT(' (x', CAST(si.qty AS VARCHAR(20)), ')'), '')), ', ') FROM sales_items si WHERE si.sales_id = sh.id) AS product_names,
-        (SELECT STRING_AGG(COALESCE(NULLIF(sup.supplier_name, ''), 'Default Supplier'), ', ')
-         FROM sales_items si
-         LEFT JOIN products p ON si.product_id = p.id
-         LEFT JOIN suppliers sup ON p.supplier_id = sup.id
-         WHERE si.sales_id = sh.id) AS supplier_names
+        STUFF(
+          (SELECT ', ' + COALESCE(si.product_name, '') +
+                  CASE WHEN si.qty > 1 THEN ' (x' + CAST(si.qty AS VARCHAR(20)) + ')' ELSE '' END
+           FROM sales_items si
+           WHERE si.sales_id = sh.id
+           FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'),
+          1, 2, ''
+        ) AS product_names,
+        STUFF(
+          (SELECT ', ' + COALESCE(NULLIF(sup.supplier_name, ''), 'Default Supplier')
+           FROM sales_items si
+           LEFT JOIN products p ON si.product_id = p.id
+           LEFT JOIN suppliers sup ON p.supplier_id = sup.id
+           WHERE si.sales_id = sh.id
+           FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'),
+          1, 2, ''
+        ) AS supplier_names
       FROM sales_header sh
       LEFT JOIN departments d ON sh.department_id = d.id
       LEFT JOIN users u ON sh.created_by = u.id
@@ -361,7 +423,21 @@ exports.getAllSales = async (req, res) => {
       ORDER BY sh.id DESC
     `);
 
-    res.json(rows);
+    const paymentsMap = await fetchPaymentsBySaleIds(
+      db,
+      rows.map((r) => r.id),
+    );
+
+    const enriched = rows.map((r) => {
+      const rowPayments = paymentsMap.get(Number(r.id)) || [];
+      return {
+        ...r,
+        payments: rowPayments,
+        payment_mode: formatPaymentSummary(rowPayments, r.payment_mode),
+      };
+    });
+
+    res.json(enriched);
   } catch (err) {
     console.error("GET ALL SALES ERROR:", err);
     res.status(500).json({ message: "Server error fetching sales" });
@@ -371,6 +447,7 @@ exports.getAllSales = async (req, res) => {
 // Get Sale By ID with items
 exports.getSaleById = async (req, res) => {
   try {
+    await ensureSalesPaymentsSchema();
     const { id } = req.params;
 
     const [headerRows] = await db.query(
@@ -402,9 +479,18 @@ exports.getSaleById = async (req, res) => {
       [id],
     );
 
+    const paymentsMap = await fetchPaymentsBySaleIds(db, [id]);
+    const payments = paymentsMap.get(Number(id)) || [];
+    const header = {
+      ...headerRows[0],
+      payment_mode: formatPaymentSummary(payments, headerRows[0].payment_mode),
+      payments,
+    };
+
     res.json({
-      header: headerRows[0],
+      header,
       items,
+      payments,
     });
   } catch (err) {
     console.error("GET SALE BY ID ERROR:", err);

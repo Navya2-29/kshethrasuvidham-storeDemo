@@ -18,10 +18,10 @@
           <label>To</label>
           <input type="date" [(ngModel)]="toDate" (change)="fetchReport()" />
         </div>
-        <div class="quick-dates">
+        <!-- <div class="quick-dates">
           <button type="button" class="btn-quick" (click)="showThisMonth()" title="Show current month bills">This Month</button>
           <button type="button" class="btn-quick" (click)="showAllBills()" title="Show all bills across all dates">All Dates</button>
-        </div>
+        </div> -->
         <div class="filter-field">
           <label>User</label>
           <select [(ngModel)]="selectedUser" (change)="applyFilter()">
@@ -87,7 +87,8 @@
         <tr *ngIf="!salesData.length" class="empty-row">
           <td colspan="9">
             <div class="empty-state">
-              <p>No bill records found for the selected date range ({{ fromDate || 'Start' }} to {{ toDate || 'Present' }}).</p>
+              <p>No bill records found for the selected date range ({{ fromDate || 'Start' }} to {{ toDate || 'Present'
+                }}).</p>
               <button type="button" class="btn-show-all" (click)="showAllBills()">Show All Bills</button>
             </div>
           </td>

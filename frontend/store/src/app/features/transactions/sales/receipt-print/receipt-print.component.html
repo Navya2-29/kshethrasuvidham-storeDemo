@@ -21,7 +21,7 @@
     <div>Date: {{ (bill?.receipt_date || bill?.header?.receipt_date) | date:'short' }}</div>
     <div>Customer: {{ bill?.customer_name || bill?.header?.customer_name || '-' }}</div>
     <div>Mobile: {{ bill?.customer_mobile || bill?.header?.customer_mobile || '-' }}</div>
-    <div>Payment: <b>{{ bill?.payment_mode || bill?.header?.payment_mode || 'Cash' }}</b></div>
+    <div>Payment: <b>{{ paymentDisplayText }}</b></div>
   </div>
 
   <hr />
@@ -50,7 +50,15 @@
     <div>Subtotal: {{ (bill?.total_amount ?? bill?.header?.total_amount ?? 0) | number:'1.2-2' }}</div>
     <div>Discount: {{ (bill?.discount_amount ?? bill?.header?.discount_amount ?? 0) | number:'1.2-2' }}</div>
     <div>GST: {{ (bill?.gst_amount ?? bill?.header?.gst_amount ?? 0) | number:'1.2-2' }}</div>
-    <div class="pay-info">Payment Mode: <b>{{ bill?.payment_mode || bill?.header?.payment_mode || 'Cash' }}</b></div>
+    <div class="pay-info" *ngIf="paymentList.length > 1; else singlePayInfo">
+      <div>Payment Breakdown:</div>
+      <div *ngFor="let p of paymentList">
+        {{ p.payment_mode }} - <b>{{ formatAmt(p.amount) }}</b>
+      </div>
+    </div>
+    <ng-template #singlePayInfo>
+      <div class="pay-info">Payment Mode: <b>{{ paymentDisplayText }}</b></div>
+    </ng-template>
 
     <h3>Total: {{ (bill?.bill_amount ?? bill?.header?.bill_amount ?? 0) | number:'1.2-2' }}</h3>
   </div>

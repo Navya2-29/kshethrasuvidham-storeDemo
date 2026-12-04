@@ -515,6 +515,13 @@
   color: #0369a1;
 }
 
+.pay-badge.pay-split {
+  background: #fef3c7;
+  color: #92400e;
+  text-transform: none;
+  white-space: nowrap;
+}
+
 /* Bill Amount */
 .td-amount.number {
   font-weight: 700;

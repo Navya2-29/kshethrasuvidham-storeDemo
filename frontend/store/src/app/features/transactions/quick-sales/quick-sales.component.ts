@@ -29,6 +29,10 @@ import { ReceiptPrintComponent } from '../sales/receipt-print/receipt-print.comp
 import { StoreContextService } from '../../../core/services/store-context/store-context.service';
 import { SalesListComponent } from '../sales-list/sales-list.component';
 import { CancelledSalesListComponent } from '../cancelled-sales-list/cancelled-sales-list.component';
+import {
+  formatPaymentSummary,
+  PaymentEntry,
+} from '../../../core/utils/payment.util';
 
 export interface PendingSale {
   id: string;
@@ -45,6 +49,7 @@ export interface PendingSale {
   other_amount: number;
   billAmount: number;
   payment_mode: string;
+  payments?: PaymentEntry[];
   lastDiscountMode?: 'percent' | 'rupee';
   items: any[];
 }
@@ -77,6 +82,9 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
   showReceipt = false;
   isSaving = false;
   lastDiscountMode: 'percent' | 'rupee' = 'rupee';
+  readonly paymentModes = ['Cash', 'UPI', 'Card'];
+  private isSinglePaymentAuto = true;
+  private lastEditedPaymentIndex: number | null = null;
 
   // Pending / Hold Bills
   pendingBills: PendingSale[] = [];
@@ -176,8 +184,151 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
       cheque_date: [''],
       cheque_no: [''],
       bank_name: [''],
+      payments: this.fb.array([this.createPaymentRow('Cash', 0)]),
       items: this.fb.array([]),
     });
+  }
+
+  get payments(): FormArray {
+    return this.salesForm.get('payments') as FormArray;
+  }
+
+  createPaymentRow(mode = 'Cash', amount = 0): FormGroup {
+    return this.fb.group({
+      payment_mode: [mode, Validators.required],
+      amount: [amount, [Validators.required, Validators.min(0)]],
+    });
+  }
+
+  getPaymentsRaw(): PaymentEntry[] {
+    return this.payments.controls.map((c) => ({
+      payment_mode: String(c.get('payment_mode')?.value || 'Cash'),
+      amount: Math.round((Number(c.get('amount')?.value) || 0) * 100) / 100,
+    }));
+  }
+
+  get totalPaidAmount(): number {
+    const sum = this.payments.controls.reduce(
+      (acc, c) => acc + (Number(c.get('amount')?.value) || 0),
+      0,
+    );
+    return Math.round(sum * 100) / 100;
+  }
+
+  get remainingPaymentAmount(): number {
+    return Math.round((this.billAmount - this.totalPaidAmount) * 100) / 100;
+  }
+
+  get canAddPaymentRow(): boolean {
+    return (
+      this.remainingPaymentAmount > 0.009 &&
+      this.payments.length < this.paymentModes.length
+    );
+  }
+
+  get hasValidItems(): boolean {
+    return this.items.controls.some(
+      (c) => !!c.get('product_id')?.value && Number(c.get('qty')?.value) > 0,
+    );
+  }
+
+  get isPaymentComplete(): boolean {
+    if (!this.hasValidItems) return false;
+    return Math.abs(this.remainingPaymentAmount) <= 0.01;
+  }
+
+  get canSaveAndPrint(): boolean {
+    return !this.isSaving && this.isPaymentComplete;
+  }
+
+  private getNextSuggestedPaymentMode(): string {
+    const used = new Set(
+      this.payments.controls.map((c) => String(c.get('payment_mode')?.value || '')),
+    );
+    const available = this.paymentModes.find((m) => !used.has(m));
+    return available || this.paymentModes[0];
+  }
+
+  private syncSummaryPaymentMode(): void {
+    const summary = formatPaymentSummary(this.getPaymentsRaw(), 'Cash');
+    this.salesForm.patchValue({ payment_mode: summary }, { emitEvent: false });
+  }
+
+  onPaymentAmountFocus(index: number, event: FocusEvent): void {
+    const inputEl = event.target as HTMLInputElement;
+    if (index > 0 && this.remainingPaymentAmount > 0.009) {
+      const ctrl = this.payments.at(index)?.get('amount');
+      const currentVal = Number(ctrl?.value || 0);
+      if (ctrl && (currentVal === 0 || this.lastEditedPaymentIndex !== index)) {
+        const updated = Math.round((currentVal + this.remainingPaymentAmount) * 100) / 100;
+        ctrl.setValue(updated, { emitEvent: false });
+        this.syncSummaryPaymentMode();
+        this.cdr.markForCheck();
+      }
+    }
+    setTimeout(() => inputEl?.select(), 0);
+  }
+
+  onPaymentAmountInput(index: number): void {
+    const ctrl = this.payments.at(index)?.get('amount');
+    if (ctrl) {
+      const val = Number(ctrl.value);
+      if (val < 0) {
+        ctrl.setValue(0, { emitEvent: false });
+      }
+    }
+    this.lastEditedPaymentIndex = index;
+    if (this.payments.length === 1) {
+      this.isSinglePaymentAuto = false;
+    }
+    this.syncSummaryPaymentMode();
+    this.cdr.markForCheck();
+  }
+
+  onPaymentModeChange(index: number): void {
+    const chosenMode = String(this.payments.at(index)?.get('payment_mode')?.value || '');
+    const duplicateRow = this.payments.controls.find(
+      (c, i) => i !== index && String(c.get('payment_mode')?.value || '') === chosenMode,
+    );
+    if (duplicateRow) {
+      const usedModes = new Set(
+        this.payments.controls.map((c) => String(c.get('payment_mode')?.value || '')),
+      );
+      const fallback = this.paymentModes.find((m) => !usedModes.has(m));
+      if (fallback) {
+        duplicateRow.patchValue({ payment_mode: fallback }, { emitEvent: false });
+      }
+    }
+    this.syncSummaryPaymentMode();
+    this.cdr.markForCheck();
+  }
+
+  addPaymentRow(afterIndex?: number): void {
+    if (!this.canAddPaymentRow) return;
+    const remaining = Math.max(0, this.remainingPaymentAmount);
+    const nextMode = this.getNextSuggestedPaymentMode();
+    const row = this.createPaymentRow(nextMode, remaining);
+    const insertIdx =
+      afterIndex !== undefined ? Math.min(afterIndex + 1, this.payments.length) : this.payments.length;
+
+    this.payments.insert(insertIdx, row);
+    this.isSinglePaymentAuto = false;
+    this.lastEditedPaymentIndex = null;
+    this.syncSummaryPaymentMode();
+    this.cdr.markForCheck();
+    this.focusElement(`pay_amt_${insertIdx}`);
+  }
+
+  removePaymentRow(index: number): void {
+    if (this.payments.length <= 1) return;
+    this.payments.removeAt(index);
+    this.lastEditedPaymentIndex = null;
+    if (this.payments.length === 1) {
+      this.isSinglePaymentAuto = true;
+      this.payments.at(0).patchValue({ amount: this.billAmount }, { emitEvent: false });
+    }
+    this.syncSummaryPaymentMode();
+    this.cdr.markForCheck();
   }
 
   loadDepartments(): void {
@@ -885,6 +1036,11 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
       },
       { emitEvent: false },
     );
+
+    if (this.payments.length === 1 && this.isSinglePaymentAuto) {
+      this.payments.at(0).patchValue({ amount: roundedBill }, { emitEvent: false });
+    }
+    this.syncSummaryPaymentMode();
   }
 
   roundAmount(value: number): number {
@@ -919,6 +1075,12 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     this.activePendingId = null;
     this.lastDiscountMode = 'rupee';
     this.billAmount = 0;
+    this.isSinglePaymentAuto = true;
+    this.lastEditedPaymentIndex = null;
+    while (this.payments.length) {
+      this.payments.removeAt(0);
+    }
+    this.payments.push(this.createPaymentRow('Cash', 0));
     this.addRow();
   }
 
@@ -980,6 +1142,7 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     }
 
     const tempId = this.activePendingId || this.generateTempId();
+    const rawPayments = this.getPaymentsRaw();
     const pendingSale: PendingSale = {
       id: tempId,
       tempId,
@@ -1001,7 +1164,8 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
       discount: Number(this.salesForm.get('discount')?.value || 0),
       other_amount: Number(this.salesForm.get('other_amount')?.value || 0),
       billAmount: this.billAmount,
-      payment_mode: this.salesForm.get('payment_mode')?.value || 'Cash',
+      payment_mode: formatPaymentSummary(rawPayments, this.salesForm.get('payment_mode')?.value || 'Cash'),
+      payments: rawPayments,
       lastDiscountMode: this.lastDiscountMode,
       items: validItems,
     };
@@ -1064,6 +1228,21 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     );
 
     this.lastDiscountMode = bill.lastDiscountMode || 'rupee';
+
+    while (this.payments.length) {
+      this.payments.removeAt(0);
+    }
+    if (Array.isArray(bill.payments) && bill.payments.length > 0) {
+      bill.payments.forEach((p) => {
+        this.payments.push(this.createPaymentRow(p.payment_mode || 'Cash', Number(p.amount || 0)));
+      });
+      this.isSinglePaymentAuto = bill.payments.length === 1;
+    } else {
+      this.payments.push(
+        this.createPaymentRow(bill.payment_mode || 'Cash', Number(bill.billAmount || 0)),
+      );
+      this.isSinglePaymentAuto = true;
+    }
 
     bill.items.forEach((itemData: any) => {
       const row = this.createRow();
@@ -1202,9 +1381,10 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
   }
 
   setPaymentMode(mode: string): void {
-    this.salesForm.patchValue({ payment_mode: mode });
+    const targetIdx = Math.max(0, this.payments.length - 1);
+    this.payments.at(targetIdx)?.patchValue({ payment_mode: mode });
+    this.onPaymentModeChange(targetIdx);
     this.notification.success(`Payment Mode: ${mode}`);
-    this.cdr.markForCheck();
   }
 
   saveBill(): void {
@@ -1225,6 +1405,27 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const rawPayments = this.getPaymentsRaw();
+    const validPayments = rawPayments.filter((p) => p.amount > 0);
+    const paidSum = Math.round(validPayments.reduce((sum, p) => sum + p.amount, 0) * 100) / 100;
+
+    if (this.billAmount > 0 && Math.abs(paidSum - this.billAmount) > 0.01) {
+      const diff = Math.round((this.billAmount - paidSum) * 100) / 100;
+      this.notification.error(
+        diff > 0
+          ? `Remaining ₹${diff.toFixed(2)} must be entered or added to a payment mode`
+          : `Payment total (₹${paidSum.toFixed(2)}) exceeds bill amount (₹${this.billAmount.toFixed(2)})`,
+      );
+      return;
+    }
+
+    const finalPayments: PaymentEntry[] =
+      validPayments.length > 0
+        ? validPayments
+        : [{ payment_mode: rawPayments[0]?.payment_mode || 'Cash', amount: 0 }];
+
+    const paymentSummary = formatPaymentSummary(finalPayments, finalPayments[0]?.payment_mode || 'Cash');
+
     this.isSaving = true;
     const form = this.salesForm.value;
 
@@ -1238,8 +1439,9 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
       total_amount: form.total_amount,
       discount_amount: Number(form.discount || 0),
       other_charges: form.other_amount,
-      bill_amount: form.bill_amount,
-      payment_mode: form.payment_mode,
+      bill_amount: this.billAmount,
+      payment_mode: paymentSummary,
+      payments: finalPayments,
       cheque_date: form.cheque_date,
       cheque_no: form.cheque_no,
       bank_name: form.bank_name,
@@ -1263,7 +1465,11 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     this.salesService.saveSale(payload).subscribe({
       next: (res: any) => {
         this.isSaving = false;
-        this.receiptData = res.data;
+        this.receiptData = {
+          ...(res.data || {}),
+          payment_mode: res.data?.payment_mode || paymentSummary,
+          payments: res.data?.payments?.length ? res.data.payments : finalPayments,
+        };
         this.showReceipt = true;
         this.cdr.detectChanges();
 
@@ -1287,7 +1493,8 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
             discount_amount: payload.discount_amount,
             other_charges: payload.other_charges,
             bill_amount: payload.bill_amount,
-            payment_mode: payload.payment_mode,
+            payment_mode: paymentSummary,
+            payments: finalPayments,
             status: 'ACTIVE',
             total_items: payload.items?.length || 0,
             created_at: new Date().toISOString(),

@@ -15,6 +15,11 @@ import { SettingService } from '../../../core/services/setting/setting.service';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import * as XLSX from 'xlsx';
+import {
+  getDisplayPaymentMode,
+  matchesPaymentFilter,
+  PaymentEntry,
+} from '../../../core/utils/payment.util';
 
 export interface SalesReportRow {
   id?: number;
@@ -23,6 +28,7 @@ export interface SalesReportRow {
   product_name: string;
   receipt_date: string;
   payment_mode: string;
+  payments?: PaymentEntry[];
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
@@ -243,7 +249,8 @@ export class SalesReportComponent implements OnInit, OnDestroy {
           username: username,
           product_name: prods || 'General Sale',
           receipt_date: s.receipt_date || s.created_at || '',
-          payment_mode: s.payment_mode || 'Cash',
+          payment_mode: getDisplayPaymentMode(s),
+          payments: s.payments,
           discount_amount: Number(s.discount_amount || 0),
           tax_amount: Number(s.tax_amount ?? s.gst_amount ?? 0),
           total_amount: Number(s.bill_amount ?? s.total_amount ?? 0),
@@ -258,7 +265,7 @@ export class SalesReportComponent implements OnInit, OnDestroy {
         }
         // Payment wise filter
         if (this.selectedPaymentMode) {
-          if (!this.matchesPaymentMode(r.payment_mode, this.selectedPaymentMode)) {
+          if (!matchesPaymentFilter(r, this.selectedPaymentMode)) {
             return false;
           }
         }
@@ -269,14 +276,7 @@ export class SalesReportComponent implements OnInit, OnDestroy {
   }
 
   matchesPaymentMode(mode: string, selected: string): boolean {
-    if (!selected) return true;
-    const m = (mode || '').toLowerCase();
-    const sel = selected.toLowerCase();
-    if (sel === 'ca' || sel === 'cash') return m === 'ca' || m === 'cash';
-    if (sel === 'cd' || sel === 'card') return m === 'cd' || m === 'card';
-    if (sel === 'up' || sel === 'upi') return m === 'up' || m === 'upi';
-    if (sel === 'ch' || sel === 'cheque') return m === 'ch' || m === 'cheque';
-    return m === sel;
+    return matchesPaymentFilter(mode, selected);
   }
 
   private matchesDateRange(dateVal: any): boolean {
@@ -347,6 +347,10 @@ export class SalesReportComponent implements OnInit, OnDestroy {
           if (localMatch) {
             if (localMatch.items && localMatch.items.length > 0) {
               s.items = s.items && s.items.length > 0 ? s.items : localMatch.items;
+            }
+            if (localMatch.payments && localMatch.payments.length > 0 && (!s.payments || !s.payments.length)) {
+              s.payments = localMatch.payments;
+              s.payment_mode = localMatch.payment_mode || getDisplayPaymentMode(localMatch);
             }
             if (localMatch.status === 'CANCELLED') {
               s.status = 'CANCELLED';

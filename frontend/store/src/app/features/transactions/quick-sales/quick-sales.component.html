@@ -3,7 +3,7 @@
   <div class="header-bar">
     <div class="field-box invoice-box">
       <label>Invoice No</label>
-      <input type="text" [value]="activePendingId ? (activePendingId + ' (Held)') : 'Auto on Payment'"
+      <input type="text" [value]="activePendingId ? (activePendingId + ' (Held)') : 'Invoice no'"
         class="invoice-display-input" [class.is-held]="!!activePendingId" readonly
         title="Official bill number is generated automatically upon payment" />
     </div>
@@ -46,7 +46,7 @@
         <span class="pending-count-badge" *ngIf="pendingBills.length > 0">{{ pendingBills.length }}</span>
       </button>
 
-      <button type="button" class="header-btn btn-sales-list" (click)="openSalesList()"
+      <!-- <button type="button" class="header-btn btn-sales-list" (click)="openSalesList()"
         title="View completed sales list (F8)">
         <span class="btn-icon">📑</span> Sales List (F8)
       </button>
@@ -54,7 +54,7 @@
       <button type="button" class="header-btn btn-cancelled" (click)="openCancelledBills()"
         title="View cancelled bills log">
         <span class="btn-icon">🚫</span> Cancelled Bills
-      </button>
+      </button> -->
     </div>
   </div>
 
@@ -111,19 +111,10 @@
           [max]="getStock(row.get('product_id')?.value)" (keydown)="onQtyKeyDown($event, row)"
           (keydown.enter)="onQtyEnter(i, $event)" />
 
-        <input
-          type="number"
-          [id]="'rate_' + i"
-          formControlName="selling_price"
-          class="number"
-          step="any"
-          min="0"
-          [readonly]="!row.get('is_price_editable')?.value"
-          [class.editable-rate]="row.get('is_price_editable')?.value"
-          (input)="onRateInput(i)"
-          (keydown.enter)="onRateEnter(i, $event)"
-          title="{{ row.get('is_price_editable')?.value ? 'Rate is editable' : 'Rate is fixed' }}"
-        />
+        <input type="number" [id]="'rate_' + i" formControlName="selling_price" class="number" step="any" min="0"
+          [readonly]="!row.get('is_price_editable')?.value" [class.editable-rate]="row.get('is_price_editable')?.value"
+          (input)="onRateInput(i)" (keydown.enter)="onRateEnter(i, $event)"
+          title="{{ row.get('is_price_editable')?.value ? 'Rate is editable' : 'Rate is fixed' }}" />
 
         <input type="text" formControlName="amount" readonly class="number" />
 
@@ -174,21 +165,43 @@
     </div>
 
     <!-- ========= ROW 3 : PAYMENT / BILL / SAVE ========= -->
-    <div class="footer-row totals-grid">
-      <div></div>
-      <div></div>
-      <div></div>
-      <div></div>
+    <div class="footer-row totals-grid payment-footer-row">
+      <div class="bill-summary-cell">
+        <span class="bill-summary-label">NET BILL</span>
+        <input class="bill-box number" [value]="billAmount | number:'1.2-2'" readonly title="Total Bill Amount" />
+        <span class="pay-balance-badge" *ngIf="payments.length > 1 || remainingPaymentAmount !== 0"
+          [class.is-balanced]="remainingPaymentAmount === 0" [class.is-remaining]="remainingPaymentAmount > 0"
+          [class.is-excess]="remainingPaymentAmount < 0">
+          {{ remainingPaymentAmount > 0
+          ? ('Remaining: ₹' + (remainingPaymentAmount | number:'1.2-2'))
+          : (remainingPaymentAmount < 0 ? ('Excess: ₹' + ((-remainingPaymentAmount) | number:'1.2-2')) : 'Paid ✓' ) }}
+            </span>
+      </div>
 
-      <select class="paymode-box" formControlName="payment_mode" title="Payment Mode: F2 Cash, F3 UPI, F4 Card">
-        <option value="Cash">Cash (F2)</option>
-        <option value="UPI">UPI (F3)</option>
-        <option value="Card">Card (F4)</option>
-      </select>
+      <div class="payments-stack" formArrayName="payments">
+        <div class="payment-entry-row" *ngFor="let pay of payments.controls; let pi = index" [formGroupName]="pi">
+          <select class="pay-mode-select" formControlName="payment_mode" (change)="onPaymentModeChange(pi)"
+            title="Payment Mode: F2 Cash, F3 UPI, F4 Card">
+            <option *ngFor="let mode of paymentModes" [value]="mode">
+              {{ mode }} ({{ mode === 'Cash' ? 'F2' : (mode === 'UPI' ? 'F3' : 'F4') }})
+            </option>
+          </select>
 
-      <input class="bill-box number" [value]="billAmount | number:'1.2-2'" readonly />
+          <input type="number" [id]="'pay_amt_' + pi" formControlName="amount" class="pay-amount-input number"
+            step="any" min="0" placeholder="0.00" (focus)="onPaymentAmountFocus(pi, $event)"
+            (input)="onPaymentAmountInput(pi)" title="Payment Amount" />
 
-      <button *ngIf="authState.hasPrivilege('txn_quick_sales', 'add')" type="button" class="save-btn save-wide" (click)="saveBill()" title="Press Esc to Save & Print">
+          <button type="button" class="pay-add-btn" *ngIf="canAddPaymentRow && pi === payments.length - 1"
+            (click)="addPaymentRow(pi)" title="Add another payment mode with remaining amount">+</button>
+
+          <button type="button" class="pay-del-btn" *ngIf="payments.length > 1" (click)="removePaymentRow(pi)"
+            title="Remove this payment mode">×</button>
+        </div>
+      </div>
+
+      <button *ngIf="authState.hasPrivilege('txn_quick_sales', 'add')" type="button" class="save-btn save-wide"
+        [disabled]="!canSaveAndPrint" (click)="saveBill()" [title]="canSaveAndPrint ? 'Press Esc to Save & Print' : 'Complete full bill payment across payment modes to
+        Save & Print'">
         Save & print (Esc)
       </button>
     </div>

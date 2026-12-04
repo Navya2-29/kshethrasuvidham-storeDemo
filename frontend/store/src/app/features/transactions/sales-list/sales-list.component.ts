@@ -26,6 +26,12 @@ import { ReceiptPrintComponent } from '../sales/receipt-print/receipt-print.comp
 import { Subject, takeUntil } from 'rxjs';
 import { RouterModule } from '@angular/router';
 import { CancelledSalesListComponent } from '../cancelled-sales-list/cancelled-sales-list.component';
+import {
+  getDisplayPaymentMode,
+  matchesPaymentFilter,
+  parsePaymentEntries,
+  PaymentEntry,
+} from '../../../core/utils/payment.util';
 
 export interface SaleSummary {
   id: number;
@@ -42,6 +48,7 @@ export interface SaleSummary {
   other_charges?: number;
   bill_amount: number;
   payment_mode?: string;
+  payments?: PaymentEntry[];
   status: 'ACTIVE' | 'CANCELLED';
   cancel_reason?: string;
   cancelled_by?: string | number | null;
@@ -176,6 +183,10 @@ export class SalesListComponent implements OnInit, OnDestroy {
             if (localMatch.items && localMatch.items.length > 0) {
               s.items = s.items && s.items.length > 0 ? s.items : localMatch.items;
             }
+            if (localMatch.payments && localMatch.payments.length > 0 && (!s.payments || !s.payments.length)) {
+              s.payments = localMatch.payments;
+              s.payment_mode = localMatch.payment_mode || getDisplayPaymentMode(localMatch);
+            }
             // Keep cancellation details if cancelled locally
             if (localMatch.status === 'CANCELLED') {
               s.status = 'CANCELLED';
@@ -233,7 +244,7 @@ export class SalesListComponent implements OnInit, OnDestroy {
 
       const matchPayment =
         this.selectedPaymentMode === 'ALL' ||
-        s.payment_mode?.toUpperCase() === this.selectedPaymentMode.toUpperCase();
+        matchesPaymentFilter(s, this.selectedPaymentMode);
 
       return matchSearch && matchStatus && matchPayment;
     });
@@ -393,9 +404,27 @@ export class SalesListComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
+  getPaymentDisplay(row: any): string {
+    return getDisplayPaymentMode(row);
+  }
+
+  getPaymentBadgeClass(row: any): string {
+    const entries = parsePaymentEntries(row);
+    if (entries.length > 1) return 'pay-split';
+    return 'pay-' + (entries[0]?.payment_mode || 'Cash').toLowerCase();
+  }
+
   // Print Receipt
   printSaleReceipt(sale: SaleSummary): void {
-    const buildPrintData = (items: any[]) => {
+    const buildPrintData = (items: any[], payments?: any[], headerPaymentMode?: string) => {
+      const resolvedPayments =
+        Array.isArray(payments) && payments.length > 0
+          ? payments
+          : (Array.isArray(sale.payments) && sale.payments.length > 0 ? sale.payments : undefined);
+      const resolvedPayMode =
+        headerPaymentMode ||
+        getDisplayPaymentMode({ ...sale, payments: resolvedPayments });
+
       this.receiptData = {
         // Flat properties expected by ReceiptPrintComponent
         invoice_no: sale.invoice_no,
@@ -407,7 +436,8 @@ export class SalesListComponent implements OnInit, OnDestroy {
         gst_amount: sale.gst_amount || 0,
         other_charges: sale.other_charges || 0,
         bill_amount: sale.bill_amount,
-        payment_mode: sale.payment_mode || 'Cash',
+        payment_mode: resolvedPayMode,
+        payments: resolvedPayments,
         status: sale.status,
         header: {
           invoice_no: sale.invoice_no,
@@ -419,7 +449,8 @@ export class SalesListComponent implements OnInit, OnDestroy {
           gst_amount: sale.gst_amount || 0,
           other_charges: sale.other_charges || 0,
           bill_amount: sale.bill_amount,
-          payment_mode: sale.payment_mode || 'Cash',
+          payment_mode: resolvedPayMode,
+          payments: resolvedPayments,
           status: sale.status,
         },
         items: (items || []).map((it) => ({
@@ -440,19 +471,22 @@ export class SalesListComponent implements OnInit, OnDestroy {
       }, 300);
     };
 
-    if (sale.items && sale.items.length > 0) {
-      buildPrintData(sale.items);
+    if (sale.items && sale.items.length > 0 && (sale.payments?.length || !sale.id)) {
+      buildPrintData(sale.items, sale.payments, getDisplayPaymentMode(sale));
     } else if (sale.id) {
       this.masterService.getSaleById(sale.id).subscribe({
         next: (res: any) => {
-          buildPrintData(res?.items || []);
+          const items = res?.items || sale.items || [];
+          const payments = res?.payments || res?.header?.payments || sale.payments;
+          const mode = res?.header?.payment_mode || getDisplayPaymentMode(sale);
+          buildPrintData(items, payments, mode);
         },
         error: () => {
-          buildPrintData([]);
+          buildPrintData(sale.items || [], sale.payments, getDisplayPaymentMode(sale));
         },
       });
     } else {
-      buildPrintData([]);
+      buildPrintData([], sale.payments, getDisplayPaymentMode(sale));
     }
   }
 
