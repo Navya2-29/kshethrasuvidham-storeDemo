@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject, OnChanges, OnInit, SimpleChanges, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, inject, OnChanges, OnInit, SimpleChanges, ViewChild, ViewEncapsulation } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, Validators } from '@angular/forms';
 import { MasterService } from '../../../core/services/masters/master.service';
 import { USER_FIELDS } from '../models/user.fields';
@@ -66,6 +66,15 @@ export class UserComponent implements OnInit {
 
   loggedUser: any;
   roleOptions: { label: string; value: any }[] = [];
+
+  @ViewChild('userPrivilegesSection') userPrivilegesSection?: ElementRef<HTMLElement>;
+
+  scrollToPrivileges(): void {
+    this.userPrivilegesSection?.nativeElement?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  }
 
   featureCatalog: any[] = [...DEFAULT_PRIVILEGE_FEATURES];
   privilegeRows: PrivilegeRow[] = [];

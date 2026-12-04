@@ -37,6 +37,15 @@
         [canEdit]="authState.hasPrivilege('master_user', 'edit')"
         (submit)="save($event)"
         (cancel)="reset()">
+        <div before-actions class="priv-jump-wrap" *ngIf="isAdminOrSuperAdmin">
+          <button type="button" class="btn-privileges-jump" (click)="scrollToPrivileges()">
+            <span>Privileges</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+        </div>
       </app-dynamic-form>
     </div>
 
@@ -55,7 +64,7 @@
   </app-master-layout>
 
   <!-- USER PRIVILEGES UI UNDER USER CREATION / UPDATE FORM -->
-  <div class="card user-privileges-card" *ngIf="isAdminOrSuperAdmin">
+  <div #userPrivilegesSection class="card user-privileges-card" *ngIf="isAdminOrSuperAdmin">
     <div class="priv-sub-header">
       <div>
         <h3 class="priv-sub-title">
