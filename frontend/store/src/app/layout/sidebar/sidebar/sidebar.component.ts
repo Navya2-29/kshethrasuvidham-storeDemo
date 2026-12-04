@@ -121,6 +121,9 @@ export class SidebarComponent {
 
   toggleMenu(menu: string) {
     if (!this.sidebarService.isOpen()) {
+      this.sidebarService.open();
+      this.openMenu.set(menu);
+      this.openSubMenu.set(null);
       return;
     }
     const isOpening = this.openMenu() !== menu;
@@ -131,7 +134,11 @@ export class SidebarComponent {
   }
 
   toggleSubMenu(menu: string) {
-    if (!this.sidebarService.isOpen()) return;
+    if (!this.sidebarService.isOpen()) {
+      this.sidebarService.open();
+      this.openSubMenu.set(menu);
+      return;
+    }
     const isOpening = this.openSubMenu() !== menu;
     this.openSubMenu.set(isOpening ? menu : null);
   }

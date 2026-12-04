@@ -36,7 +36,8 @@
 
           <!-- Root Item with direct Route (e.g. Dashboard) -->
           <a *ngIf="!item.children" class="nav-link-root" [routerLink]="item.route" routerLinkActive="active-root-item"
-            [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }">
+            [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
+            [attr.title]="!sidebarService.isOpen() ? item.label : null">
             <div class="nav-link-left">
               <span class="nav-icon-wrap" [ngSwitch]="item.label">
                 <!-- Dashboard (Home) -->
@@ -62,7 +63,8 @@
 
           <!-- Root Item with Dropdown Children (e.g. Masters, Transactions) -->
           <a *ngIf="item.children" class="nav-link-root" (click)="toggleMenu(item.label)"
-            [class.menu-expanded]="openMenu() === item.label">
+            [class.menu-expanded]="openMenu() === item.label"
+            [attr.title]="!sidebarService.isOpen() ? item.label : null">
             <div class="nav-link-left">
               <span class="nav-icon-wrap" [ngSwitch]="item.label">
                 <!-- Masters (4 Squares / Grid) -->
