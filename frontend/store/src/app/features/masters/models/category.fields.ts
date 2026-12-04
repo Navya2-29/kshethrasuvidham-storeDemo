@@ -26,10 +26,7 @@ export const CATEGORY_FIELDS: FieldConfig[] = [
     name: 'category_nameml',
     label: 'Category Name (Mal)',
     type: 'text',
-    required: true,
-    width: '200px',
-    errors: {
-      required: 'Name (mal) is required'
-    }
+    required: false,
+    width: '200px'
   }
 ];

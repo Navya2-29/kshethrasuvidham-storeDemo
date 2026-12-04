@@ -1,5 +1,47 @@
 const db = require('../config/db.config');
 
+let schemaReadyPromise = null;
+
+async function ensureCategorySchema() {
+  if (!schemaReadyPromise) {
+    schemaReadyPromise = (async () => {
+      const [cols] = await db.query(
+        `SELECT IS_NULLABLE, CHARACTER_MAXIMUM_LENGTH
+         FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_NAME = 'categories' AND COLUMN_NAME = 'category_nameml'`
+      );
+      const isNullable = String(cols?.[0]?.IS_NULLABLE || '').toUpperCase() === 'YES';
+      const maxLen = Number(cols?.[0]?.CHARACTER_MAXIMUM_LENGTH) || 150;
+      if (!isNullable) {
+        const [idxRows] = await db.query(
+          `SELECT i.is_unique_constraint
+           FROM sys.indexes i
+           WHERE i.object_id = OBJECT_ID('dbo.categories') AND i.name = 'uq_category_nameml'`
+        );
+        if (idxRows?.[0]) {
+          if (idxRows[0].is_unique_constraint) {
+            await db.query(`ALTER TABLE [dbo].[categories] DROP CONSTRAINT [uq_category_nameml]`);
+          } else {
+            await db.query(`DROP INDEX [uq_category_nameml] ON [dbo].[categories]`);
+          }
+        }
+        await db.query(
+          `ALTER TABLE [dbo].[categories] ALTER COLUMN [category_nameml] NVARCHAR(${maxLen}) NULL`
+        );
+        await db.query(
+          `CREATE UNIQUE NONCLUSTERED INDEX [uq_category_nameml]
+           ON [dbo].[categories] ([category_nameml])
+           WHERE [category_nameml] IS NOT NULL AND [is_active] = 1`
+        );
+      }
+    })().catch((err) => {
+      schemaReadyPromise = null;
+      console.warn('Could not alter categories.category_nameml:', err.message);
+    });
+  }
+  return schemaReadyPromise;
+}
+
 // GET ALL
 exports.getAllCategories = async (req, res) => {
   try {
@@ -20,16 +62,22 @@ exports.getAllCategories = async (req, res) => {
 // CREATE
 exports.createCategory = async (req, res) => {
   try {
+    await ensureCategorySchema();
     const { category_code, category_name, category_nameml } = req.body;
+    const cleanCode = category_code !== undefined && category_code !== null ? String(category_code).trim() : '';
+    const cleanName = category_name !== undefined && category_name !== null ? String(category_name).trim() : '';
+    const cleanNameMl = category_nameml !== undefined && category_nameml !== null && String(category_nameml).trim() !== ''
+      ? String(category_nameml).trim()
+      : null;
 
-    if (!category_code || !category_name || !category_nameml) {
+    if (!cleanCode || !cleanName) {
       return res.status(400).json({ message: 'Required fields missing' });
     }
 
     // Check if an ACTIVE category already exists with the same code or name
     const [activeCode] = await db.query(
       `SELECT id FROM categories WHERE category_code = ? AND is_active = 1`,
-      [category_code]
+      [cleanCode]
     );
     if (activeCode.length > 0) {
       return res.status(400).json({ message: 'Category code already exists' });
@@ -37,7 +85,7 @@ exports.createCategory = async (req, res) => {
 
     const [activeName] = await db.query(
       `SELECT id FROM categories WHERE category_name = ? AND is_active = 1`,
-      [category_name]
+      [cleanName]
     );
     if (activeName.length > 0) {
       return res.status(400).json({ message: 'Category name already exists' });
@@ -46,7 +94,7 @@ exports.createCategory = async (req, res) => {
     // Check if an INACTIVE category exists with the same code or name
     const [inactiveRows] = await db.query(
       `SELECT id FROM categories WHERE (category_code = ? OR category_name = ?) AND is_active = 0`,
-      [category_code, category_name]
+      [cleanCode, cleanName]
     );
 
     if (inactiveRows.length > 0) {
@@ -63,13 +111,13 @@ exports.createCategory = async (req, res) => {
             `UPDATE categories 
              SET category_code = ?, category_name = ?, category_nameml = ?, is_active = 1 
              WHERE id = ?`,
-            [category_code, category_name, category_nameml, row.id]
+            [cleanCode, cleanName, cleanNameMl, row.id]
           );
           return res.status(201).json({
             id: row.id,
-            category_code,
-            category_name,
-            category_nameml,
+            category_code: cleanCode,
+            category_name: cleanName,
+            category_nameml: cleanNameMl,
           });
         }
       }
@@ -78,14 +126,14 @@ exports.createCategory = async (req, res) => {
     const [result] = await db.query(
       `INSERT INTO categories (category_code, category_name, category_nameml, is_active)
        VALUES (?, ?, ?, 1)`,
-      [category_code, category_name, category_nameml]
+      [cleanCode, cleanName, cleanNameMl]
     );
 
     res.status(201).json({
       id: result.insertId,
-      category_code,
-      category_name,
-      category_nameml,
+      category_code: cleanCode,
+      category_name: cleanName,
+      category_nameml: cleanNameMl,
     });
 
   } catch (err) {
@@ -107,17 +155,23 @@ exports.createCategory = async (req, res) => {
 // UPDATE
 exports.updateCategory = async (req, res) => {
   try {
+    await ensureCategorySchema();
     const { id } = req.params;
     const { category_code, category_name, category_nameml } = req.body;
+    const cleanCode = category_code !== undefined && category_code !== null ? String(category_code).trim() : '';
+    const cleanName = category_name !== undefined && category_name !== null ? String(category_name).trim() : '';
+    const cleanNameMl = category_nameml !== undefined && category_nameml !== null && String(category_nameml).trim() !== ''
+      ? String(category_nameml).trim()
+      : null;
 
-    if (!category_code || !category_name || !category_nameml) {
+    if (!cleanCode || !cleanName) {
       return res.status(400).json({ message: 'Required fields missing' });
     }
 
     // Check if another active category has the same code or name
     const [activeCode] = await db.query(
       `SELECT id FROM categories WHERE category_code = ? AND id != ? AND is_active = 1`,
-      [category_code, id]
+      [cleanCode, id]
     );
     if (activeCode.length > 0) {
       return res.status(400).json({ message: 'Category code already exists' });
@@ -125,7 +179,7 @@ exports.updateCategory = async (req, res) => {
 
     const [activeName] = await db.query(
       `SELECT id FROM categories WHERE category_name = ? AND id != ? AND is_active = 1`,
-      [category_name, id]
+      [cleanName, id]
     );
     if (activeName.length > 0) {
       return res.status(400).json({ message: 'Category name already exists' });
@@ -134,7 +188,7 @@ exports.updateCategory = async (req, res) => {
     // If an inactive unreferenced category has this code or name, clean it up
     const [inactiveRows] = await db.query(
       `SELECT id FROM categories WHERE (category_code = ? OR category_name = ?) AND id != ? AND is_active = 0`,
-      [category_code, category_name, id]
+      [cleanCode, cleanName, id]
     );
     for (const row of inactiveRows) {
       const [prodCount] = await db.query(
@@ -150,7 +204,7 @@ exports.updateCategory = async (req, res) => {
       `UPDATE categories
        SET category_code=?, category_name=?, category_nameml=?
        WHERE id=?`,
-      [category_code, category_name, category_nameml, id]
+      [cleanCode, cleanName, cleanNameMl, id]
     );
 
     res.json({ message: 'Category updated successfully' });
