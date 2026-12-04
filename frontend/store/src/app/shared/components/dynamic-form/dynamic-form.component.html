@@ -89,6 +89,8 @@
     </tr>
   </table>
 
+  <ng-content select="[before-actions]"></ng-content>
+
   <!-- BUTTONS -->
   <div class="form-actions">
     <button *ngIf="canSubmit" type="submit" [disabled]="form.invalid || loading" class="btn btn-theme waves-effect waves-light mr-2">

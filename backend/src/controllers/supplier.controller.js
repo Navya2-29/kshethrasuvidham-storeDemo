@@ -1,5 +1,93 @@
 const db = require("../config/db.config");
 
+let schemaReadyPromise = null;
+
+/**
+ * Ensures:
+ * 1) supplier_code allows NULL so soft-deleted rows can clear their code,
+ * 2) already soft-deleted rows have supplier_code = NULL,
+ * 3) unique indexes on suppliers only enforce uniqueness among active rows (is_active = 1).
+ */
+async function ensureSupplierSchema() {
+  if (!schemaReadyPromise) {
+    schemaReadyPromise = (async () => {
+      const [colInfo] = await db.query(
+        `SELECT IS_NULLABLE, CHARACTER_MAXIMUM_LENGTH
+         FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_NAME = 'suppliers' AND COLUMN_NAME = 'supplier_code'`
+      );
+      const isNullable = String(colInfo?.[0]?.IS_NULLABLE || "").toUpperCase() === "YES";
+      const maxLen = Number(colInfo?.[0]?.CHARACTER_MAXIMUM_LENGTH) || 20;
+
+      if (!isNullable) {
+        const [idxRows] = await db.query(
+          `SELECT i.is_unique_constraint
+           FROM sys.indexes i
+           WHERE i.object_id = OBJECT_ID('dbo.suppliers') AND i.name = 'uq_supplier_code'`
+        );
+        if (idxRows?.[0]) {
+          if (idxRows[0].is_unique_constraint) {
+            await db.query(`ALTER TABLE [dbo].[suppliers] DROP CONSTRAINT [uq_supplier_code]`);
+          } else {
+            await db.query(`DROP INDEX [uq_supplier_code] ON [dbo].[suppliers]`);
+          }
+        }
+        await db.query(
+          `ALTER TABLE [dbo].[suppliers] ALTER COLUMN [supplier_code] NVARCHAR(${maxLen}) NULL`
+        );
+        await db.query(
+          `CREATE UNIQUE NONCLUSTERED INDEX [uq_supplier_code]
+           ON [dbo].[suppliers] ([supplier_code])
+           WHERE [supplier_code] IS NOT NULL AND [is_active] = 1`
+        );
+      }
+
+      await db.query(
+        `UPDATE [dbo].[suppliers]
+         SET [supplier_code] = NULL
+         WHERE [is_active] = 0 AND [supplier_code] IS NOT NULL`
+      );
+
+      const specs = [
+        { name: "uq_supplier_code", col: "supplier_code" },
+        { name: "uq_supplier_name", col: "supplier_name" },
+        { name: "uq_mobile_number", col: "mobile_number" },
+        { name: "uq_gst_number", col: "gst_number" },
+      ];
+
+      for (const spec of specs) {
+        const [rows] = await db.query(
+          `SELECT i.filter_definition, i.is_unique_constraint
+           FROM sys.indexes i
+           WHERE i.object_id = OBJECT_ID('dbo.suppliers') AND i.name = ?`,
+          [spec.name]
+        );
+        const existing = rows?.[0];
+        if (!existing) continue;
+
+        const filter = String(existing.filter_definition || "").toLowerCase();
+        if (filter.includes("is_active")) continue;
+
+        if (existing.is_unique_constraint) {
+          await db.query(`ALTER TABLE [dbo].[suppliers] DROP CONSTRAINT [${spec.name}]`);
+        } else {
+          await db.query(`DROP INDEX [${spec.name}] ON [dbo].[suppliers]`);
+        }
+
+        await db.query(
+          `CREATE UNIQUE NONCLUSTERED INDEX [${spec.name}]
+           ON [dbo].[suppliers] ([${spec.col}])
+           WHERE [${spec.col}] IS NOT NULL AND [is_active] = 1`
+        );
+      }
+    })().catch((err) => {
+      schemaReadyPromise = null;
+      console.warn("Could not update supplier schema/indexes:", err.message);
+    });
+  }
+  return schemaReadyPromise;
+}
+
 async function isSupplierUsedInSalesOrPurchase(supplierId) {
   const [[row]] = await db.query(
     `SELECT CASE
@@ -63,6 +151,8 @@ const getAllSuppliers = async (req, res) => {
 const createSupplier = async (req, res) => {
   console.log(req.body)
   try {
+    await ensureSupplierSchema();
+
     const {
       supplier_code,
       supplier_name,
@@ -75,14 +165,23 @@ const createSupplier = async (req, res) => {
       gst_number,
     } = req.body;
 
+    const cleanCode = supplier_code !== undefined && supplier_code !== null ? String(supplier_code).trim() : "";
+    const cleanName = supplier_name !== undefined && supplier_name !== null ? String(supplier_name).trim() : "";
+    if (!cleanCode) {
+      return res.status(400).json({ message: "Supplier code is required" });
+    }
+    if (!cleanName) {
+      return res.status(400).json({ message: "Supplier name is required" });
+    }
+
     const [result] = await db.query(
       `INSERT INTO suppliers 
       (supplier_code, supplier_name, contact_person, mobile_number,
        office_number, address, email, website, gst_number, is_active)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       [
-        supplier_code,
-        supplier_name,
+        cleanCode,
+        cleanName,
         contact_person || null,
         mobile_number || null,
         office_number || null,
@@ -122,6 +221,7 @@ const createSupplier = async (req, res) => {
 // UPDATE supplier
 const updateSupplier = async (req, res) => {
   try {
+    await ensureSupplierSchema();
     const { id } = req.params;
 
     if (await isSupplierUsedInSalesOrPurchase(id)) {
@@ -142,6 +242,15 @@ const updateSupplier = async (req, res) => {
       gst_number,
     } = req.body;
 
+    const cleanCode = supplier_code !== undefined && supplier_code !== null ? String(supplier_code).trim() : "";
+    const cleanName = supplier_name !== undefined && supplier_name !== null ? String(supplier_name).trim() : "";
+    if (!cleanCode) {
+      return res.status(400).json({ message: "Supplier code is required" });
+    }
+    if (!cleanName) {
+      return res.status(400).json({ message: "Supplier name is required" });
+    }
+
     await db.query(
       `UPDATE suppliers SET
         supplier_code=?,
@@ -155,8 +264,8 @@ const updateSupplier = async (req, res) => {
         gst_number=?
       WHERE id=?`,
       [
-        supplier_code,
-        supplier_name,
+        cleanCode,
+        cleanName,
         contact_person || null,
         mobile_number || null,
         office_number || null,
@@ -195,6 +304,7 @@ const updateSupplier = async (req, res) => {
 // DELETE supplier
 const deleteSupplier = async (req, res) => {
   try {
+    await ensureSupplierSchema();
     const { id } = req.params;
 
     if (await isSupplierUsedInSalesOrPurchase(id)) {
@@ -204,7 +314,7 @@ const deleteSupplier = async (req, res) => {
     }
 
     await db.query(
-      "UPDATE suppliers SET is_active = 0 WHERE id=?",
+      "UPDATE suppliers SET is_active = 0, supplier_code = NULL WHERE id=?",
       [id]
     );
 

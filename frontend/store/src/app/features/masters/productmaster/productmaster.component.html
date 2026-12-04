@@ -73,7 +73,7 @@
               <option value="">Select</option>
               <option value="Nos">Nos</option>
               <option value="Ltr">Ltr</option>
-              <option value="Bdl">Bdl</option>
+              <option value="Bdl">kg</option>
               <option value="others">Others</option>
             </select>
             <div class="error-msg" *ngIf="f['unit'].touched && f['unit'].hasError('required')">
@@ -291,7 +291,8 @@
 
         <!-- FORM ACTIONS -->
         <div class="form-actions-row">
-          <button *ngIf="editMode ? authState.hasPrivilege('master_product', 'edit') : authState.hasPrivilege('master_product', 'add')"
+          <button
+            *ngIf="editMode ? authState.hasPrivilege('master_product', 'edit') : authState.hasPrivilege('master_product', 'add')"
             type="button" class="btn-save" [disabled]="saving" (click)="saveProduct()">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
@@ -475,7 +476,8 @@
               <div class="action-btn-group">
                 <!-- Edit -->
                 <ng-container *appHasPrivilege="['master_product', 'edit']">
-                  <button *ngIf="!isProductLocked(element)" type="button" class="btn-action edit" (click)="editProduct(element)" title="Edit">
+                  <button *ngIf="!isProductLocked(element)" type="button" class="btn-action edit"
+                    (click)="editProduct(element)" title="Edit">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                       stroke-linecap="round" stroke-linejoin="round">
                       <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -492,17 +494,20 @@
                   </svg>
                 </button>
                 <!-- Damage Stock -->
-                <button *appHasPrivilege="['txn_damage', 'add']" type="button" class="btn-action damage" (click)="openDamageDialog(element)" title="Report Damaged Stock">
+                <button *appHasPrivilege="['txn_damage', 'add']" type="button" class="btn-action damage"
+                  (click)="openDamageDialog(element)" title="Report Damaged Stock">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                     stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z">
+                    </path>
                     <line x1="12" y1="9" x2="12" y2="13"></line>
                     <line x1="12" y1="17" x2="12.01" y2="17"></line>
                   </svg>
                 </button>
                 <!-- Delete -->
                 <ng-container *appHasPrivilege="['master_product', 'delete']">
-                  <button *ngIf="!isProductLocked(element)" type="button" class="btn-action delete" (click)="deleteProduct(element.id)" title="Delete">
+                  <button *ngIf="!isProductLocked(element)" type="button" class="btn-action delete"
+                    (click)="deleteProduct(element.id)" title="Delete">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                       stroke-linecap="round" stroke-linejoin="round">
                       <polyline points="3 6 5 6 21 6"></polyline>

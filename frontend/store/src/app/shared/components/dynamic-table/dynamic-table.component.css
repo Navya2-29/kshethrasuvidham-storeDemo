@@ -1,3 +1,8 @@
+.table-scroll-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
 .no-data-cell {
   text-align: center;
   padding: 20px;
