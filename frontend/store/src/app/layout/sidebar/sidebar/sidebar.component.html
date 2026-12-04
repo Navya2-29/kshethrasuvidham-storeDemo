@@ -10,7 +10,7 @@
       <div class="brand-text" *ngIf="sidebarService.isOpen()">
         <span class="brand-title">{{ settings?.client_name || 'SMS' }}</span>
         <span class="brand-subtitle">
-          {{ storeContext.selectedDepartment()?.dept_name || 'Books Deptm' }}
+          <!-- {{ storeContext.selectedDepartment()?.dept_name || '' }} -->
         </span>
       </div>
     </ng-container>
@@ -22,7 +22,7 @@
       <div class="brand-text" *ngIf="sidebarService.isOpen()">
         <span class="brand-title">SMS</span>
         <span class="brand-subtitle">
-          {{ storeContext.selectedDepartment()?.dept_name || 'Books Deptm' }}
+          {{ storeContext.selectedDepartment()?.dept_name || '' }}
         </span>
       </div>
     </ng-template>

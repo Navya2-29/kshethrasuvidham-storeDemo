@@ -3,6 +3,62 @@
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.purchase-list-page.is-page-mode {
+  margin: 16px;
+  background: #fff;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+}
+
+.purchase-list-page.is-page-mode .table-wrap {
+  max-height: calc(100vh - 270px);
+}
+
+.header-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-head-new {
+  background: #2563eb;
+  color: #fff;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 5px;
+  transition: background-color 0.15s ease;
+}
+
+.btn-head-new:hover {
+  background: #1d4ed8;
+}
+
+.btn-head-refresh {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.btn-head-refresh:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.loading-row {
+  text-align: center;
+  padding: 28px;
+  color: #64748b;
+  font-size: 13px;
+}
+
 .dialog-header {
   display: flex;
   align-items: center;
@@ -87,6 +143,7 @@
 
 .purchase-table {
   width: 100%;
+  min-width: 780px;
 }
 
 .purchase-table th.mat-mdc-header-cell {
@@ -95,12 +152,14 @@
   font-weight: 700;
   font-size: 12px;
   border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
 }
 
 .purchase-table td.mat-mdc-cell {
   font-size: 13px;
   color: #495057;
   border-bottom: 1px solid #f0f0f0;
+  white-space: nowrap;
 }
 
 .td-products {
@@ -148,14 +207,37 @@
   color: #94a3b8;
 }
 
-.edit-btn {
+.purchase-table .col-action {
+  text-align: center;
+  width: 96px;
+  white-space: nowrap;
+}
+
+.action-btns {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.edit-btn,
+.cancel-btn {
   width: 28px;
   height: 28px;
   border: none;
   border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+}
+
+.edit-btn {
   background: rgb(216 142 37 / 18%);
   color: #d88e25;
-  cursor: pointer;
 }
 
 .edit-btn:hover {
@@ -163,14 +245,8 @@
 }
 
 .cancel-btn {
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: 4px;
   background: rgb(239 68 68 / 15%);
   color: #ef4444;
-  cursor: pointer;
-  margin-left: 4px;
 }
 
 .cancel-btn:hover {

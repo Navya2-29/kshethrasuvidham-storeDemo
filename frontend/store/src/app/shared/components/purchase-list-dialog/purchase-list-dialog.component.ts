@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, OnInit, Optional } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatInputModule } from '@angular/material/input';
 import { MatTableModule } from '@angular/material/table';
+import { Router, RouterModule } from '@angular/router';
 import { MasterService } from '../../../core/services/masters/master.service';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 import { SnackbarService } from '../../../core/services/ui/snackbar.service';
@@ -18,11 +19,15 @@ import { PurchaseReturnListComponent } from '../../../features/transactions/purc
     FormsModule,
     MatTableModule,
     MatInputModule,
+    RouterModule,
   ],
   templateUrl: './purchase-list-dialog.component.html',
   styleUrl: './purchase-list-dialog.component.css',
 })
-export class PurchaseListDialogComponent {
+export class PurchaseListDialogComponent implements OnInit {
+  data: any[] = [];
+  loading = false;
+  isDialog = false;
   searchText: string = '';
   displayedColumns: string[] = [
     'invoice_no',
@@ -36,13 +41,37 @@ export class PurchaseListDialogComponent {
   ];
 
   constructor(
-    @Inject(MAT_DIALOG_DATA) public data: any[],
-    private dialogRef: MatDialogRef<PurchaseListDialogComponent>,
     private dialog: MatDialog,
     private masterService: MasterService,
     public authState: AuthStateService,
     private notification: SnackbarService,
-  ) { }
+    private router: Router,
+    @Optional() private dialogRef?: MatDialogRef<PurchaseListDialogComponent>,
+    @Optional() @Inject(MAT_DIALOG_DATA) public dialogData?: any[],
+  ) {
+    this.isDialog = !!dialogRef;
+  }
+
+  ngOnInit(): void {
+    if (Array.isArray(this.dialogData)) {
+      this.data = this.dialogData;
+    } else {
+      this.loadPurchases();
+    }
+  }
+
+  loadPurchases(): void {
+    this.loading = true;
+    this.masterService.getAllPurchases().subscribe({
+      next: (res: any[]) => {
+        this.data = res || [];
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+      },
+    });
+  }
 
   get filteredData() {
     const q = this.searchText.trim().toLowerCase();
@@ -108,7 +137,13 @@ export class PurchaseListDialogComponent {
   }
 
   onEdit(row: any) {
-    this.dialogRef.close({ action: 'edit', data: row });
+    if (this.dialogRef) {
+      this.dialogRef.close({ action: 'edit', data: row });
+    } else {
+      this.router.navigate(['/transaction/purchase'], {
+        queryParams: { editId: row.id },
+      });
+    }
   }
 
   onCancel(row: any) {
@@ -163,7 +198,7 @@ export class PurchaseListDialogComponent {
   }
 
   close() {
-    this.dialogRef.close();
+    this.dialogRef?.close();
   }
 }
 

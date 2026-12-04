@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { PurchaseItem } from '../models/purchase-item.model';
 import {
   AbstractControl,
@@ -22,7 +22,8 @@ import { SettingstoreService } from '../../../core/services/setting/settingstore
 import { StoreContextService } from '../../../core/services/store-context/store-context.service';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 import { Product } from '../../masters/models/product.model';
-import { Subject, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
+import { Subject, debounceTime, distinctUntilChanged, forkJoin, takeUntil } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
 
 @Component({
   selector: 'app-purchase',
@@ -57,6 +58,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
     private settingsStore: SettingstoreService,
     public storeContext: StoreContextService,
     public authState: AuthStateService,
+    private route: ActivatedRoute,
   ) {
     this.userId = localStorage.getItem('userId');
   }
@@ -151,13 +153,88 @@ export class PurchaseComponent implements OnInit, OnDestroy {
     });
   }
 
-  addItem() {
+  addItem(): boolean {
     if (this.canAddNewItem()) {
       this.items.push(this.createItem());
       this.rowProducts.push(null);
+      return true;
     } else {
       this.notification.error('Please fill all required fields in the current row before adding a new item.');
+      return false;
     }
+  }
+
+  addItemAndFocus(fromIndex?: number, event?: Event): void {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    const prevLen = this.items.length;
+    if (this.addItem()) {
+      const nextIdx = fromIndex !== undefined && fromIndex + 1 < this.items.length ? fromIndex + 1 : prevLen;
+      this.focusElement(`purchase_prod_${nextIdx}`);
+    }
+  }
+
+  focusElement(id: string): void {
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.focus();
+        if (el instanceof HTMLInputElement) {
+          el.select();
+        }
+      }
+    }, 30);
+  }
+
+  onEnterMove(event: Event, candidateIds: string[]): void {
+    event.preventDefault();
+    event.stopPropagation();
+    for (const id of candidateIds) {
+      const el = document.getElementById(id);
+      if (el && !(el as HTMLInputElement).disabled) {
+        el.focus();
+        if (el instanceof HTMLInputElement) {
+          el.select();
+        }
+        return;
+      }
+    }
+  }
+
+  onProductEnter(index: number, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const candidateIds = this.isBookstore
+      ? [`purchase_author_${index}`, `purchase_publisher_${index}`, `purchase_qty_${index}`]
+      : [`purchase_qty_${index}`];
+    this.onEnterMove(event, candidateIds);
+  }
+
+  onDiscountEnter(index: number, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (index + 1 < this.items.length) {
+      this.focusElement(`purchase_prod_${index + 1}`);
+    } else {
+      this.focusElement(`purchase_add_${index}`);
+    }
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onGlobalKeyDown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    if (this.dialog.openDialogs.length > 0) return;
+
+    const canSave = this.isEditMode
+      ? this.authState.hasPrivilege('txn_purchase', 'edit')
+      : this.authState.hasPrivilege('txn_purchase', 'add');
+    if (!canSave || this.isSaving) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    this.save();
   }
 
   removeItem(index: number) {
@@ -167,12 +244,23 @@ export class PurchaseComponent implements OnInit, OnDestroy {
   }
 
   loadMasters() {
-    this.purchaseService.getSuppliers().pipe(takeUntil(this.destroy$)).subscribe((res) => {
-      this.suppliers = res;
-      this.filteredSuppliers = [...this.suppliers];
-    });
-    this.purchaseService.getProducts().pipe(takeUntil(this.destroy$)).subscribe((r) => (this.products = r));
-    this.purchaseService.getDepartments().pipe(takeUntil(this.destroy$)).subscribe((r) => (this.departments = r));
+    forkJoin({
+      suppliers: this.purchaseService.getSuppliers(),
+      products: this.purchaseService.getProducts(),
+      departments: this.purchaseService.getDepartments(),
+    })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(({ suppliers, products, departments }) => {
+        this.suppliers = suppliers;
+        this.filteredSuppliers = [...this.suppliers];
+        this.products = products;
+        this.departments = departments;
+
+        const editIdParam = this.route.snapshot.queryParamMap.get('editId');
+        if (editIdParam && !this.isEditMode) {
+          this.editPurchase(+editIdParam);
+        }
+      });
   }
 
   private applyRowAuthorPublisher(index: number, product: Product | null): void {
@@ -405,6 +493,17 @@ export class PurchaseComponent implements OnInit, OnDestroy {
   }
 
   save() {
+    if (this.isSaving) return;
+
+    // Drop trailing empty row if at least one filled row exists
+    if (this.items.length > 1) {
+      const lastIndex = this.items.length - 1;
+      const lastRow = this.items.at(lastIndex);
+      if (!lastRow.get('product_id')?.value) {
+        this.removeItem(lastIndex);
+      }
+    }
+
     if (this.form.invalid || this.items.length === 0) {
       this.form.markAllAsTouched();
       const errors = this.getFormValidationErrors();

@@ -57,6 +57,7 @@ export class SidebarComponent {
         { label: 'Direct-entry', route: '/transaction/direct-entry', privilegeKey: 'txn_direct_entry' },
         // { label: 'Order', route: '/transaction/order' },
         { label: 'Purchase', route: '/transaction/purchase', privilegeKey: 'txn_purchase' },
+        { label: 'Purchase List', route: '/transaction/purchase-list', privilegeKey: 'txn_purchase' },
         { label: 'Purchase Return List', route: '/transaction/purchase-return-list', privilegeKey: 'txn_purchase_return' },
         { label: 'Damage List', route: '/transaction/damage-list', privilegeKey: 'txn_damage' },
         { label: 'Stock Transfer', route: '/transaction/stock-transfer', multiDepartmentOnly: true, privilegeKey: 'txn_stock_transfer' },

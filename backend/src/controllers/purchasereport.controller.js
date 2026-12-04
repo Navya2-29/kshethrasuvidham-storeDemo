@@ -31,10 +31,15 @@ exports.getPurchaseReport = async (req, res) => {
         ph.created_by,
         u.username AS created_by_name,
         (SELECT COUNT(*) FROM purchase_items pi WHERE pi.purchase_id = ph.id) AS total_items,
-        (SELECT STRING_AGG(CONCAT(p.product_name, IIF(pi.qty > 1, CONCAT(' (x', CAST(pi.qty AS VARCHAR(20)), ')'), '')), ', ')
-         FROM purchase_items pi
-         LEFT JOIN products p ON pi.product_id = p.id
-         WHERE pi.purchase_id = ph.id) AS product_names,
+        STUFF(
+          (SELECT ', ' + COALESCE(p.product_name, '') +
+                  CASE WHEN pi.qty > 1 THEN ' (x' + CAST(pi.qty AS VARCHAR(20)) + ')' ELSE '' END
+           FROM purchase_items pi
+           LEFT JOIN products p ON pi.product_id = p.id
+           WHERE pi.purchase_id = ph.id
+           FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'),
+          1, 2, ''
+        ) AS product_names,
         CASE WHEN UPPER(COALESCE(ph.payment_mode, 'Cash')) LIKE '%CASH%' OR UPPER(ph.payment_mode) = 'CA' THEN COALESCE(ph.bill_amount, ph.total_amount, 0) ELSE 0 END AS cash_amount,
         CASE WHEN UPPER(ph.payment_mode) LIKE '%UPI%' OR UPPER(ph.payment_mode) = 'UP' THEN COALESCE(ph.bill_amount, ph.total_amount, 0) ELSE 0 END AS upi_amount,
         CASE WHEN UPPER(ph.payment_mode) LIKE '%CHEQUE%' OR UPPER(ph.payment_mode) LIKE '%CHQ%' OR UPPER(ph.payment_mode) = 'CH' THEN COALESCE(ph.bill_amount, ph.total_amount, 0) ELSE 0 END AS cheque_amount,
@@ -155,10 +160,15 @@ exports.getPurchaseReturnReport = async (req, res) => {
         ph.created_by,
         u_creat.username AS created_by_name,
         (SELECT COUNT(*) FROM purchase_items pi WHERE pi.purchase_id = ph.id) AS total_items,
-        (SELECT STRING_AGG(CONCAT(p.product_name, IIF(pi.qty > 1, CONCAT(' (x', CAST(pi.qty AS VARCHAR(20)), ')'), '')), ', ')
-         FROM purchase_items pi
-         LEFT JOIN products p ON pi.product_id = p.id
-         WHERE pi.purchase_id = ph.id) AS product_names
+        STUFF(
+          (SELECT ', ' + COALESCE(p.product_name, '') +
+                  CASE WHEN pi.qty > 1 THEN ' (x' + CAST(pi.qty AS VARCHAR(20)) + ')' ELSE '' END
+           FROM purchase_items pi
+           LEFT JOIN products p ON pi.product_id = p.id
+           WHERE pi.purchase_id = ph.id
+           FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'),
+          1, 2, ''
+        ) AS product_names
       FROM purchase_header ph
       LEFT JOIN suppliers s ON ph.supplier_id = s.id
       LEFT JOIN users u_canc ON ph.cancelled_by = u_canc.id

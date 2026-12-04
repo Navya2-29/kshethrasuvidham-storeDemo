@@ -10,22 +10,26 @@
       <div class="header-fields-row">
         <div class="field-box">
           <label>Order No</label>
-          <input type="text" formControlName="order_no" placeholder="Type to autofill" />
+          <input id="purchase_order_no" type="text" formControlName="order_no" placeholder="Type to autofill"
+            (keydown.enter)="onEnterMove($event, ['purchase_invoice_no'])" />
         </div>
 
         <div class="field-box">
           <label>Invoice No <span class="mandatory">*</span></label>
-          <input type="text" formControlName="invoice_no" />
+          <input id="purchase_invoice_no" type="text" formControlName="invoice_no"
+            (keydown.enter)="onEnterMove($event, ['purchase_supplier_code'])" />
         </div>
 
         <div class="field-box">
           <label>Supplier Code</label>
-          <input type="text" formControlName="supplier_code" />
+          <input id="purchase_supplier_code" type="text" formControlName="supplier_code"
+            (keydown.enter)="onEnterMove($event, ['purchase_supplier_id'])" />
         </div>
 
         <div class="field-box supplier-field">
           <label>Supplier <span class="mandatory">*</span></label>
-          <select formControlName="supplier_id" (change)="onSupplierSelectChange()">
+          <select id="purchase_supplier_id" formControlName="supplier_id" (change)="onSupplierSelectChange()"
+            (keydown.enter)="onEnterMove($event, ['purchase_invoice_date'])">
             <option value="">Select</option>
             <option *ngFor="let s of filteredSuppliers" [value]="s.id">
               {{ s.supplier_name }}
@@ -35,12 +39,14 @@
 
         <div class="field-box date-field">
           <label>Invoice Date <span class="mandatory">*</span></label>
-          <input type="date" formControlName="invoice_date" />
+          <input id="purchase_invoice_date" type="date" formControlName="invoice_date"
+            (keydown.enter)="onEnterMove($event, ['purchase_receipt_date'])" />
         </div>
 
         <div class="field-box date-field">
           <label>Receipt Date <span class="mandatory">*</span></label>
-          <input type="date" formControlName="receipt_date" />
+          <input id="purchase_receipt_date" type="date" formControlName="receipt_date"
+            (keydown.enter)="onEnterMove($event, ['purchase_prod_0'])" />
         </div>
 
         <div class="field-box dept-field" *ngIf="storeContext.selectedDepartment() as dept">
@@ -79,7 +85,8 @@
             <div class="row-no">{{ i + 1 }}</div>
 
             <div class="product-cell">
-              <select formControlName="product_id" (change)="onProductChange(i)">
+              <select [id]="'purchase_prod_' + i" formControlName="product_id" (change)="onProductChange(i)"
+                (keydown.enter)="onProductEnter(i, $event)">
                 <option value="">Select Product</option>
                 <option *ngFor="let p of getProductsForRow(i)" [value]="p.id"
                   [style.color]="isLowStock(p) ? '#dc2626' : null">
@@ -92,7 +99,8 @@
             </div>
 
             <div *ngIf="isBookstore">
-              <select formControlName="author_id">
+              <select [id]="'purchase_author_' + i" formControlName="author_id"
+                (keydown.enter)="onEnterMove($event, ['purchase_publisher_' + i, 'purchase_qty_' + i])">
                 <option [ngValue]="null">Select</option>
                 <option *ngFor="let a of rowProducts[i]?.authors" [ngValue]="a.id">
                   {{ a.author_name }}
@@ -100,7 +108,8 @@
               </select>
             </div>
             <div *ngIf="isBookstore">
-              <select formControlName="publisher_id">
+              <select [id]="'purchase_publisher_' + i" formControlName="publisher_id"
+                (keydown.enter)="onEnterMove($event, ['purchase_qty_' + i])">
                 <option [ngValue]="null">Select</option>
                 <option *ngFor="let p of rowProducts[i]?.publishers" [ngValue]="p.id">
                   {{ p.publisher_name }}
@@ -108,12 +117,15 @@
               </select>
             </div>
 
-            <input type="text" appNumbersOnly inputmode="numeric" formControlName="qty" (input)="calculateRow(i)"
+            <input [id]="'purchase_qty_' + i" type="text" appNumbersOnly inputmode="numeric" formControlName="qty"
+              (input)="calculateRow(i)" (keydown.enter)="onEnterMove($event, ['purchase_free_' + i])"
               class="col-input number" />
 
-            <input type="text" appNumbersOnly inputmode="numeric" formControlName="free_qty" class="col-input number" />
+            <input [id]="'purchase_free_' + i" type="text" appNumbersOnly inputmode="numeric" formControlName="free_qty"
+              (keydown.enter)="onEnterMove($event, ['purchase_unit_' + i])" class="col-input number" />
 
-            <select formControlName="unit" class="col-input">
+            <select [id]="'purchase_unit_' + i" formControlName="unit" class="col-input"
+              (keydown.enter)="onEnterMove($event, ['purchase_disc_' + i])">
               <option value="">Select</option>
               <option value="Nos">Nos</option>
               <option value="Ltr">Ltr</option>
@@ -124,15 +136,16 @@
             <input type="text" formControlName="mrp" readonly class="col-input number readonly-input" />
             <input type="text" formControlName="cost_price" readonly class="col-input number readonly-input" />
 
-            <input type="text" appNumbersOnly inputmode="numeric" formControlName="discount" (input)="calculateRow(i)"
-              class="col-input number" />
+            <input [id]="'purchase_disc_' + i" type="text" appNumbersOnly inputmode="numeric" formControlName="discount"
+              (input)="calculateRow(i)" (keydown.enter)="onDiscountEnter(i, $event)" class="col-input number" />
 
             <input type="text" formControlName="cgst" readonly class="col-input number readonly-input" />
             <input type="text" formControlName="sgst" readonly class="col-input number readonly-input" />
             <input type="text" formControlName="amount" readonly class="col-input number readonly-input" />
 
             <div class="col-action">
-              <button type="button" class="btn-action-add" (click)="addItem()" title="Add Row">
+              <button [id]="'purchase_add_' + i" type="button" class="btn-action-add" (click)="addItemAndFocus(i)"
+                (keydown.enter)="addItemAndFocus(i, $event)" title="Add Row">
                 +
               </button>
             </div>
@@ -154,14 +167,16 @@
         <div class="totals-row">
           <div class="total-item">
             <span class="total-label">Discount Amount</span>
-            <input type="text" appNumbersOnly inputmode="numeric" formControlName="discount_amount"
-              (input)="calculateTotal()" class="total-input" />
+            <input id="purchase_discount_amount" type="text" appNumbersOnly inputmode="numeric"
+              formControlName="discount_amount" (input)="calculateTotal()"
+              (keydown.enter)="onEnterMove($event, ['purchase_other_charges'])" class="total-input" />
           </div>
 
           <div class="total-item">
             <span class="total-label">Others</span>
-            <input type="text" appNumbersOnly inputmode="numeric" formControlName="other_charges"
-              (input)="calculateTotal()" class="total-input" />
+            <input id="purchase_other_charges" type="text" appNumbersOnly inputmode="numeric"
+              formControlName="other_charges" (input)="calculateTotal()"
+              (keydown.enter)="onEnterMove($event, ['purchase_save_btn'])" class="total-input" />
           </div>
 
           <div class="total-item">
@@ -179,23 +194,24 @@
 
           <div class="bill-actions">
             <button
+              id="purchase_save_btn"
               *ngIf="isEditMode ? authState.hasPrivilege('txn_purchase', 'edit') : authState.hasPrivilege('txn_purchase', 'add')"
-              type="submit" class="btn-save" [disabled]="isSaving">
-              {{ isSaving ? "Saving..." : (isEditMode ? "Update" : "Save") }}
+              type="submit" class="btn-save" [disabled]="isSaving" title="Press Esc to Save">
+              {{ isSaving ? "Saving..." : (isEditMode ? "Update (Esc)" : "Save (Esc)") }}
             </button>
 
             <button type="button" class="btn-cancel" *ngIf="isEditMode" (click)="resetForm()">
               Cancel
             </button>
 
-            <button type="button" class="btn-purchase-list" (click)="listAllpurchase()">
+            <!-- <button type="button" class="btn-purchase-list" (click)="listAllpurchase()">
               Purchase List
             </button>
 
             <button type="button" class="btn-return-list" (click)="openPurchaseReturnList()"
               title="Open Cancelled / Returned Purchases">
               Return List
-            </button>
+            </button> -->
           </div>
         </div>
       </div>

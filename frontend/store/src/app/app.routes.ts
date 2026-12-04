@@ -194,6 +194,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'transaction/purchase-list',
+        canActivate: [roleGuard],
+        data: { privilege: 'txn_purchase' },
+        loadComponent: () =>
+          import(
+            './shared/components/purchase-list-dialog/purchase-list-dialog.component'
+          ).then((m) => m.PurchaseListDialogComponent),
+      },
+      {
         path: 'transaction/purchase-return-list',
         canActivate: [roleGuard],
         data: { privilege: 'txn_purchase_return' },
