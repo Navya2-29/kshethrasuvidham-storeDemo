@@ -17,6 +17,7 @@ import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import * as XLSX from 'xlsx';
 import {
   getDisplayPaymentMode,
+  getModeAmountFromRecord,
   matchesPaymentFilter,
   PaymentEntry,
 } from '../../../core/utils/payment.util';
@@ -29,6 +30,9 @@ export interface SalesReportRow {
   receipt_date: string;
   payment_mode: string;
   payments?: PaymentEntry[];
+  cash_amount: number;
+  upi_amount: number;
+  card_amount: number;
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
@@ -251,6 +255,9 @@ export class SalesReportComponent implements OnInit, OnDestroy {
           receipt_date: s.receipt_date || s.created_at || '',
           payment_mode: getDisplayPaymentMode(s),
           payments: s.payments,
+          cash_amount: getModeAmountFromRecord(s, 'CASH'),
+          upi_amount: getModeAmountFromRecord(s, 'UPI'),
+          card_amount: getModeAmountFromRecord(s, 'CARD'),
           discount_amount: Number(s.discount_amount || 0),
           tax_amount: Number(s.tax_amount ?? s.gst_amount ?? 0),
           total_amount: Number(s.bill_amount ?? s.total_amount ?? 0),
@@ -379,6 +386,18 @@ export class SalesReportComponent implements OnInit, OnDestroy {
     }
   }
 
+  get totalCash(): number {
+    return this.salesData.reduce((sum, r) => sum + Number(r.cash_amount || 0), 0);
+  }
+
+  get totalUpi(): number {
+    return this.salesData.reduce((sum, r) => sum + Number(r.upi_amount || 0), 0);
+  }
+
+  get totalCard(): number {
+    return this.salesData.reduce((sum, r) => sum + Number(r.card_amount || 0), 0);
+  }
+
   get totalDiscount(): number {
     return this.salesData.reduce((sum, r) => sum + Number(r.discount_amount || 0), 0);
   }
@@ -412,7 +431,9 @@ export class SalesReportComponent implements OnInit, OnDestroy {
       'Username': r.username,
       'Product Name': r.product_name,
       'Date': this.formatDateDisplay(r.receipt_date),
-      'Payment Mode': this.getPaymentLabel(r.payment_mode),
+      'Cash (₹)': Number(r.cash_amount || 0),
+      'UPI (₹)': Number(r.upi_amount || 0),
+      'Card (₹)': Number(r.card_amount || 0),
       'Discount (₹)': Number(r.discount_amount || 0),
       'Tax / GST (₹)': Number(r.tax_amount || 0),
       'Total Amount (₹)': Number(r.total_amount || 0),
@@ -424,7 +445,9 @@ export class SalesReportComponent implements OnInit, OnDestroy {
       'Username': '' as any,
       'Product Name': 'Total',
       'Date': '' as any,
-      'Payment Mode': '' as any,
+      'Cash (₹)': this.totalCash,
+      'UPI (₹)': this.totalUpi,
+      'Card (₹)': this.totalCard,
       'Discount (₹)': this.totalDiscount,
       'Tax / GST (₹)': this.totalTax,
       'Total Amount (₹)': this.grandTotal,
@@ -445,7 +468,7 @@ export class SalesReportComponent implements OnInit, OnDestroy {
     const userLabel = this.selectedUser ? ` | User: ${this.selectedUser}` : '';
     const payLabel = this.selectedPaymentMode ? ` | Payment: ${this.getPaymentLabel(this.selectedPaymentMode)}` : '';
 
-    const win = window.open('', '_blank', 'width=900,height=800');
+    const win = window.open('', '_blank', 'width=1020,height=800');
     if (!win) return;
 
     win.document.write(`
@@ -454,7 +477,7 @@ export class SalesReportComponent implements OnInit, OnDestroy {
       <head>
         <title>Sales Report - ${storeName}</title>
         <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 24px; color: #1e293b; font-size: 13px; }
+          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 24px; color: #1e293b; font-size: 12px; }
           .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
           .title { font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #0f172a; }
           .address { font-size: 12px; color: #475569; margin-top: 3px; }
@@ -462,8 +485,9 @@ export class SalesReportComponent implements OnInit, OnDestroy {
           .subtitle { font-size: 14px; font-weight: 700; color: #2563eb; margin-top: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
           .period { font-size: 12px; color: #64748b; margin-top: 4px; }
           table { width: 100%; border-collapse: collapse; margin-top: 14px; }
-          th, td { border: 1px solid #cbd5e1; padding: 7px 10px; font-size: 12px; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 11px; }
           th { background: #f8fafc; font-weight: 700; text-align: left; }
+          .pay-group-th { background: #eef2ff; text-align: center; }
           .text-right { text-align: right; }
           .text-center { text-align: center; }
           .total-row td { background: #f1f5f9; font-weight: bold; border-top: 2px solid #334155; }
@@ -482,15 +506,20 @@ export class SalesReportComponent implements OnInit, OnDestroy {
         <table>
           <thead>
             <tr>
-              <th class="text-center" style="width: 45px;">Sl No</th>
-              <th>Invoice Number</th>
-              <th>Username</th>
-              <th>Product Name</th>
-              <th>Date</th>
-              <th>Payment Mode</th>
-              <th class="text-right">Discount (₹)</th>
-              <th class="text-right">Tax / GST (₹)</th>
-              <th class="text-right">Total Amount (₹)</th>
+              <th rowspan="2" class="text-center" style="width: 40px;">Sl No</th>
+              <th rowspan="2">Invoice Number</th>
+              <th rowspan="2">Username</th>
+              <th rowspan="2">Product Name</th>
+              <th rowspan="2">Date</th>
+              <th colspan="3" class="pay-group-th">Payment Modes</th>
+              <th rowspan="2" class="text-right">Discount (₹)</th>
+              <th rowspan="2" class="text-right">Tax / GST (₹)</th>
+              <th rowspan="2" class="text-right">Total Amount (₹)</th>
+            </tr>
+            <tr>
+              <th class="text-right">Cash</th>
+              <th class="text-right">UPI</th>
+              <th class="text-right">Card</th>
             </tr>
           </thead>
           <tbody>
@@ -503,7 +532,9 @@ export class SalesReportComponent implements OnInit, OnDestroy {
                 <td>${r.username}</td>
                 <td>${r.product_name}</td>
                 <td>${this.formatDateDisplay(r.receipt_date)}</td>
-                <td>${this.getPaymentLabel(r.payment_mode)}</td>
+                <td class="text-right">₹${Number(r.cash_amount || 0).toFixed(2)}</td>
+                <td class="text-right">₹${Number(r.upi_amount || 0).toFixed(2)}</td>
+                <td class="text-right">₹${Number(r.card_amount || 0).toFixed(2)}</td>
                 <td class="text-right">₹${Number(r.discount_amount || 0).toFixed(2)}</td>
                 <td class="text-right">₹${Number(r.tax_amount || 0).toFixed(2)}</td>
                 <td class="text-right font-bold">₹${Number(r.total_amount || 0).toFixed(2)}</td>
@@ -514,7 +545,10 @@ export class SalesReportComponent implements OnInit, OnDestroy {
           </tbody>
           <tfoot>
             <tr class="total-row">
-              <td colspan="6">Total</td>
+              <td colspan="5" class="text-right">Total</td>
+              <td class="text-right">₹${this.totalCash.toFixed(2)}</td>
+              <td class="text-right">₹${this.totalUpi.toFixed(2)}</td>
+              <td class="text-right">₹${this.totalCard.toFixed(2)}</td>
               <td class="text-right">₹${this.totalDiscount.toFixed(2)}</td>
               <td class="text-right">₹${this.totalTax.toFixed(2)}</td>
               <td class="text-right">₹${this.grandTotal.toFixed(2)}</td>

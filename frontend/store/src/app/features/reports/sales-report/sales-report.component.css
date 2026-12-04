@@ -219,13 +219,46 @@
 }
 
 .minimal-table th {
-  padding: 11px 16px;
+  padding: 10px 14px;
   font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: #475569;
   white-space: nowrap;
+}
+
+.minimal-table th.pay-group-th {
+  background: #eef2ff;
+  color: #1e3a8a;
+  border-left: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+  padding: 7px 12px;
+}
+
+.minimal-table thead tr.pay-sub-row {
+  background: #f1f5f9;
+}
+
+.minimal-table th.pay-sub-th {
+  padding: 7px 12px;
+  font-size: 0.74rem;
+  color: #334155;
+  border-left: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+  min-width: 82px;
+}
+
+.pay-val {
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pay-val.has-val {
+  color: #0f172a;
+  font-weight: 600;
 }
 
 .minimal-table tbody tr {
