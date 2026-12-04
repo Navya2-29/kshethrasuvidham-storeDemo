@@ -22,6 +22,7 @@ import {
   parsePaymentEntries,
   PaymentEntry,
 } from '../../../core/utils/payment.util';
+import { getTodayDateString } from '../../../core/utils/date.util';
 
 export interface ItemWiseRow {
   item_id?: number;
@@ -51,9 +52,9 @@ export interface ItemWiseRow {
 export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
   loading = false;
 
-  // Filters (empty by default to show all records, user can filter by dates)
-  fromDate: string = '';
-  toDate: string = '';
+  // Filters (default to current date, user can adjust or clear dates)
+  fromDate: string = getTodayDateString();
+  toDate: string = getTodayDateString();
   selectedProduct: string = '';
   selectedUser: string = '';
   selectedPaymentMode: string = '';
@@ -245,8 +246,8 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
   }
 
   resetFilter(): void {
-    this.fromDate = '';
-    this.toDate = '';
+    this.fromDate = getTodayDateString();
+    this.toDate = getTodayDateString();
     this.selectedProduct = '';
     this.selectedUser = '';
     this.selectedPaymentMode = '';

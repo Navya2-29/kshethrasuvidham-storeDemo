@@ -9,6 +9,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Product } from '../../masters/models/product.model';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { MasterService } from '../../../core/services/masters/master.service';
+import { getTodayDateString } from '../../../core/utils/date.util';
 
 @Component({
   selector: 'app-report-header',
@@ -28,13 +29,13 @@ export class ReportHeaderComponent {
     private service: MasterService,
   ) {}
   ngOnInit() {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
 
     this.searchForm = this.fb.group({
       product_code: [''],
       product_name: [''],
-      from_date: [''],
-      to_date: [''],
+      from_date: [today],
+      to_date: [today],
     });
 
     this.loadProducts();

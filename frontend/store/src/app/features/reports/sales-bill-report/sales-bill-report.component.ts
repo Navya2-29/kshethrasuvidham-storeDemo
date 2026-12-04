@@ -21,6 +21,7 @@ import {
   matchesPaymentFilter,
   PaymentEntry,
 } from '../../../core/utils/payment.util';
+import { getTodayDateString } from '../../../core/utils/date.util';
 
 export interface SalesBillReportRow {
   id?: number;
@@ -48,8 +49,8 @@ export interface SalesBillReportRow {
 export class SalesBillReportComponent implements OnInit, OnDestroy {
   loading = false;
 
-  // Always show current month start from 1 and current date by default
-  fromDate: string = this.getStartOfMonthDate();
+  // Always show current date by default
+  fromDate: string = this.getTodayDate();
   toDate: string = this.getTodayDate();
   selectedUser: string = '';
   selectedPaymentMode: string = '';
@@ -90,11 +91,7 @@ export class SalesBillReportComponent implements OnInit, OnDestroy {
   }
 
   getTodayDate(): string {
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return getTodayDateString();
   }
 
   private loadSettings(): void {
@@ -230,7 +227,7 @@ export class SalesBillReportComponent implements OnInit, OnDestroy {
   }
 
   resetFilter(): void {
-    this.fromDate = this.getStartOfMonthDate();
+    this.fromDate = this.getTodayDate();
     this.toDate = this.getTodayDate();
     this.selectedUser = '';
     this.selectedPaymentMode = '';

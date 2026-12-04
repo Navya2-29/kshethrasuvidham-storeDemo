@@ -15,6 +15,7 @@ import { SettingService } from '../../../core/services/setting/setting.service';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import * as XLSX from 'xlsx';
+import { getTodayDateString } from '../../../core/utils/date.util';
 
 export interface PurchaseBillReportRow {
   id?: number;
@@ -43,8 +44,8 @@ export interface PurchaseBillReportRow {
 export class PurchaseBillReportComponent implements OnInit, OnDestroy {
   loading = false;
 
-  // Always show current month start from 1 and current date by default
-  fromDate: string = this.getStartOfMonthDate();
+  // Always show current date by default
+  fromDate: string = this.getTodayDate();
   toDate: string = this.getTodayDate();
   selectedUser: string = '';
   selectedSupplier: string = '';
@@ -88,11 +89,7 @@ export class PurchaseBillReportComponent implements OnInit, OnDestroy {
   }
 
   getTodayDate(): string {
-    const d = new Date();
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return getTodayDateString();
   }
 
   private loadSettings(): void {
@@ -255,7 +252,7 @@ export class PurchaseBillReportComponent implements OnInit, OnDestroy {
   }
 
   resetFilter(): void {
-    this.fromDate = this.getStartOfMonthDate();
+    this.fromDate = this.getTodayDate();
     this.toDate = this.getTodayDate();
     this.selectedUser = '';
     this.selectedSupplier = '';

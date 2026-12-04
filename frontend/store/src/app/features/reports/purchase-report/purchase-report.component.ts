@@ -15,6 +15,7 @@ import { SettingService } from '../../../core/services/setting/setting.service';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import * as XLSX from 'xlsx';
+import { getTodayDateString } from '../../../core/utils/date.util';
 
 export interface PurchaseReportRow {
   id?: number;
@@ -40,9 +41,9 @@ export interface PurchaseReportRow {
 export class PurchaseReportComponent implements OnInit, OnDestroy {
   loading = false;
 
-  // Filters (empty by default to show all records, user can filter by dates)
-  fromDate: string = '';
-  toDate: string = '';
+  // Filters (default to current date, user can adjust or clear dates)
+  fromDate: string = getTodayDateString();
+  toDate: string = getTodayDateString();
   selectedItem: string = '';
   selectedUser: string = '';
   selectedSupplier: string = '';
@@ -275,8 +276,8 @@ export class PurchaseReportComponent implements OnInit, OnDestroy {
   }
 
   resetFilter(): void {
-    this.fromDate = '';
-    this.toDate = '';
+    this.fromDate = getTodayDateString();
+    this.toDate = getTodayDateString();
     this.selectedItem = '';
     this.selectedUser = '';
     this.selectedSupplier = '';
