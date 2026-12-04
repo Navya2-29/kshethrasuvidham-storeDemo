@@ -17,7 +17,9 @@ import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import * as XLSX from 'xlsx';
 import {
   getDisplayPaymentMode,
+  getModeAmountFromRecord,
   matchesPaymentFilter,
+  parsePaymentEntries,
   PaymentEntry,
 } from '../../../core/utils/payment.util';
 
@@ -28,6 +30,9 @@ export interface ItemWiseRow {
   quantity: number;
   payment_mode: string;
   payments?: PaymentEntry[];
+  cash_amount: number;
+  upi_amount: number;
+  card_amount: number;
   username: string;
   receipt_date: string;
   discount_amount: number;
@@ -281,6 +286,7 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
               0
             );
 
+            const itemModeAmounts = this.computeItemModeAmounts(s, pMode, amt);
             allRows.push({
               item_id: it.id,
               invoice_no: inv,
@@ -288,6 +294,9 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
               quantity: qty > 0 ? qty : 1,
               payment_mode: pMode,
               payments: s.payments,
+              cash_amount: itemModeAmounts.cash,
+              upi_amount: itemModeAmounts.upi,
+              card_amount: itemModeAmounts.card,
               username: user,
               receipt_date: rDate,
               discount_amount: disc,
@@ -313,12 +322,16 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
             const itemTax = pieceCount > 0 ? totalTax / pieceCount : totalTax;
             prodSet.add(prodName);
 
+            const itemModeAmounts = this.computeItemModeAmounts(s, pMode, itemAmt);
             allRows.push({
               invoice_no: inv,
               product_name: prodName,
               quantity: prodQty,
               payment_mode: pMode,
               payments: s.payments,
+              cash_amount: itemModeAmounts.cash,
+              upi_amount: itemModeAmounts.upi,
+              card_amount: itemModeAmounts.card,
               username: user,
               receipt_date: rDate,
               discount_amount: itemDisc,
@@ -329,17 +342,22 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
         } else {
           const pName = s.product_name || 'General Item';
           prodSet.add(pName.trim());
+          const itemTotal = Number(s.total_amount ?? s.bill_amount ?? 0);
+          const itemModeAmounts = this.computeItemModeAmounts(s, pMode, itemTotal);
           allRows.push({
             invoice_no: inv,
             product_name: pName,
             quantity: Number(s.quantity ?? s.total_items ?? 1),
             payment_mode: pMode,
             payments: s.payments,
+            cash_amount: itemModeAmounts.cash,
+            upi_amount: itemModeAmounts.upi,
+            card_amount: itemModeAmounts.card,
             username: user,
             receipt_date: rDate,
             discount_amount: Number(s.discount_amount || 0),
             tax_amount: Number(s.gst_amount || 0),
-            total_amount: Number(s.total_amount ?? s.bill_amount ?? 0),
+            total_amount: itemTotal,
           });
         }
       });
@@ -476,8 +494,62 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
     }
   }
 
+  private computeItemModeAmounts(
+    source: any,
+    paymentMode: string,
+    itemAmount: number
+  ): { cash: number; upi: number; card: number } {
+    const amt = Math.round(Number(itemAmount || 0) * 100) / 100;
+    const entries = parsePaymentEntries(source || paymentMode, amt);
+
+    if (entries.length <= 1) {
+      const singleMode = entries[0]?.payment_mode || paymentMode;
+      const singleRec = {
+        payment_mode: singleMode,
+        payments: entries.length === 1 ? [{ payment_mode: singleMode, amount: amt }] : undefined,
+        total_amount: amt,
+      };
+      return {
+        cash: getModeAmountFromRecord(singleRec, 'CASH'),
+        upi: getModeAmountFromRecord(singleRec, 'UPI'),
+        card: getModeAmountFromRecord(singleRec, 'CARD'),
+      };
+    }
+
+    const totalPaid = entries.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+    if (totalPaid <= 0) {
+      return { cash: 0, upi: 0, card: 0 };
+    }
+
+    const allocate = (modeLabel: 'Cash' | 'UPI' | 'Card'): number => {
+      const target = modeLabel.toLowerCase();
+      const modeBillSum = entries
+        .filter((e) => String(e.payment_mode || '').toLowerCase() === target)
+        .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      return Math.round((amt * (modeBillSum / totalPaid)) * 100) / 100;
+    };
+
+    return {
+      cash: allocate('Cash'),
+      upi: allocate('UPI'),
+      card: allocate('Card'),
+    };
+  }
+
   get totalQty(): number {
     return this.itemsData.reduce((sum, r) => sum + Number(r.quantity || 0), 0);
+  }
+
+  get totalCash(): number {
+    return this.itemsData.reduce((sum, r) => sum + Number(r.cash_amount || 0), 0);
+  }
+
+  get totalUpi(): number {
+    return this.itemsData.reduce((sum, r) => sum + Number(r.upi_amount || 0), 0);
+  }
+
+  get totalCard(): number {
+    return this.itemsData.reduce((sum, r) => sum + Number(r.card_amount || 0), 0);
   }
 
   get totalDiscount(): number {
@@ -497,7 +569,6 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
     if (m === 'ca' || m === 'cash') return 'Cash';
     if (m === 'cd' || m === 'card') return 'Card';
     if (m === 'up' || m === 'upi') return 'UPI';
-    if (m === 'ch' || m === 'cheque') return 'Cheque';
     return mode || 'Cash';
   }
 
@@ -512,7 +583,9 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
       'Invoice': r.invoice_no,
       'Product Name': r.product_name,
       'Quantity': Number(r.quantity || 0),
-      'Payment Mode': this.getPaymentLabel(r.payment_mode),
+      'Cash (₹)': Number(r.cash_amount || 0),
+      'UPI (₹)': Number(r.upi_amount || 0),
+      'Card (₹)': Number(r.card_amount || 0),
       'User': r.username,
       'Date': this.formatDateDisplay(r.receipt_date),
       'Discount (₹)': Number(r.discount_amount || 0),
@@ -525,7 +598,9 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
       'Invoice': '' as any,
       'Product Name': 'Total',
       'Quantity': this.totalQty,
-      'Payment Mode': '' as any,
+      'Cash (₹)': this.totalCash,
+      'UPI (₹)': this.totalUpi,
+      'Card (₹)': this.totalCard,
       'User': '' as any,
       'Date': '' as any,
       'Discount (₹)': this.totalDiscount,
@@ -586,16 +661,21 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
         <table>
           <thead>
             <tr>
-              <th class="text-center" style="width: 45px;">Sl No</th>
-              <th>Invoice</th>
-              <th>Product Name</th>
-              <th class="text-right">Qty</th>
-              <th>Payment</th>
-              <th>User</th>
-              <th>Date</th>
-              <th class="text-right">Discount (₹)</th>
-              <th class="text-right">Tax / GST (₹)</th>
-              <th class="text-right">Total Amount (₹)</th>
+              <th rowspan="2" class="text-center" style="width: 45px;">Sl No</th>
+              <th rowspan="2">Invoice</th>
+              <th rowspan="2">Product Name</th>
+              <th rowspan="2" class="text-right">Qty</th>
+              <th colspan="3" class="text-center">Payment Modes</th>
+              <th rowspan="2">User</th>
+              <th rowspan="2">Date</th>
+              <th rowspan="2" class="text-right">Discount (₹)</th>
+              <th rowspan="2" class="text-right">Tax / GST (₹)</th>
+              <th rowspan="2" class="text-right">Total Amount (₹)</th>
+            </tr>
+            <tr>
+              <th class="text-right">Cash</th>
+              <th class="text-right">UPI</th>
+              <th class="text-right">Card</th>
             </tr>
           </thead>
           <tbody>
@@ -607,7 +687,9 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
                 <td><strong>${r.invoice_no}</strong></td>
                 <td>${r.product_name}</td>
                 <td class="text-right font-bold">${r.quantity}</td>
-                <td>${this.getPaymentLabel(r.payment_mode)}</td>
+                <td class="text-right">₹${Number(r.cash_amount || 0).toFixed(2)}</td>
+                <td class="text-right">₹${Number(r.upi_amount || 0).toFixed(2)}</td>
+                <td class="text-right">₹${Number(r.card_amount || 0).toFixed(2)}</td>
                 <td>${r.username}</td>
                 <td>${this.formatDateDisplay(r.receipt_date)}</td>
                 <td class="text-right">₹${Number(r.discount_amount || 0).toFixed(2)}</td>
@@ -622,7 +704,10 @@ export class ItemWiseSalesReportComponent implements OnInit, OnDestroy {
             <tr class="total-row">
               <td colspan="3">Total</td>
               <td class="text-right">${this.totalQty}</td>
-              <td colspan="3"></td>
+              <td class="text-right">₹${this.totalCash.toFixed(2)}</td>
+              <td class="text-right">₹${this.totalUpi.toFixed(2)}</td>
+              <td class="text-right">₹${this.totalCard.toFixed(2)}</td>
+              <td colspan="2"></td>
               <td class="text-right">₹${this.totalDiscount.toFixed(2)}</td>
               <td class="text-right">₹${this.totalTax.toFixed(2)}</td>
               <td class="text-right">₹${this.totalAmount.toFixed(2)}</td>

@@ -37,9 +37,8 @@
           <select [(ngModel)]="selectedPaymentMode" (change)="applyFilter()">
             <option value="">All Payments</option>
             <option value="ca">Cash</option>
-            <option value="cd">Card</option>
             <option value="up">UPI</option>
-            <option value="ch">Cheque</option>
+            <option value="cd">Card</option>
           </select>
         </div>
         <button type="button" class="btn-filter" (click)="fetchReport()">Filter</button>
@@ -64,16 +63,21 @@
     <table class="minimal-table">
       <thead>
         <tr>
-          <th class="text-center col-sl">Sl No</th>
-          <th>Invoice</th>
-          <th>Product Name</th>
-          <th class="text-right">Qty</th>
-          <th>Payment</th>
-          <th>User</th>
-          <th>Date</th>
-          <th class="text-right">Discount</th>
-          <th class="text-right">Tax / GST</th>
-          <th class="text-right">Total Amount</th>
+          <th rowspan="2" class="text-center col-sl">Sl No</th>
+          <th rowspan="2">Invoice</th>
+          <th rowspan="2">Product Name</th>
+          <th rowspan="2" class="text-right">Qty</th>
+          <th colspan="3" class="text-center pay-group-th">Payment Modes</th>
+          <th rowspan="2">User</th>
+          <th rowspan="2">Date</th>
+          <th rowspan="2" class="text-right">Discount</th>
+          <th rowspan="2" class="text-right">Tax / GST</th>
+          <th rowspan="2" class="text-right">Total Amount</th>
+        </tr>
+        <tr class="pay-sub-row">
+          <th class="text-right pay-sub-th">Cash</th>
+          <th class="text-right pay-sub-th">UPI</th>
+          <th class="text-right pay-sub-th">Card</th>
         </tr>
       </thead>
       <tbody>
@@ -86,9 +90,9 @@
             <span class="product-name font-bold">{{ row.product_name }}</span>
           </td>
           <td class="text-right font-bold qty-text">{{ row.quantity }}</td>
-          <td>
-            <span class="pay-badge">{{ getPaymentLabel(row.payment_mode) }}</span>
-          </td>
+          <td class="text-right pay-val" [class.has-val]="row.cash_amount > 0">₹{{ row.cash_amount | number:'1.2-2' }}</td>
+          <td class="text-right pay-val" [class.has-val]="row.upi_amount > 0">₹{{ row.upi_amount | number:'1.2-2' }}</td>
+          <td class="text-right pay-val" [class.has-val]="row.card_amount > 0">₹{{ row.card_amount | number:'1.2-2' }}</td>
           <td>
             <span class="user-badge">{{ row.username }}</span>
           </td>
@@ -99,7 +103,7 @@
         </tr>
 
         <tr *ngIf="!itemsData.length" class="empty-row">
-          <td colspan="10">No item sales records found for the selected filters.</td>
+          <td colspan="12">No item sales records found for the selected filters.</td>
         </tr>
       </tbody>
 
@@ -107,7 +111,10 @@
         <tr class="total-row">
           <td colspan="3"><strong>Total:</strong></td>
           <td class="text-right grand-total">{{ totalQty }}</td>
-          <td colspan="3"></td>
+          <td class="text-right grand-total">₹{{ totalCash | number:'1.2-2' }}</td>
+          <td class="text-right grand-total">₹{{ totalUpi | number:'1.2-2' }}</td>
+          <td class="text-right grand-total">₹{{ totalCard | number:'1.2-2' }}</td>
+          <td colspan="2"></td>
           <td class="text-right grand-total">₹{{ totalDiscount | number:'1.2-2' }}</td>
           <td class="text-right grand-total">₹{{ totalTax | number:'1.2-2' }}</td>
           <td class="text-right grand-total">₹{{ totalAmount | number:'1.2-2' }}</td>
