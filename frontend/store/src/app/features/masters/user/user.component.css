@@ -288,6 +288,31 @@
   border-color: #93c5fd;
 }
 
+.user-page-wrapper .btn-privileges-jump.priv-missing {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.user-page-wrapper .btn-privileges-jump.priv-missing:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
+.user-page-wrapper .priv-required-hint {
+  margin-top: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #dc2626;
+}
+
+.user-page-wrapper .priv-required-banner {
+  margin: 6px 0 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #dc2626;
+}
+
 /* FORM BUTTONS (SAVE & CANCEL) */
 .user-page-wrapper .form-actions {
   display: flex !important;

@@ -17,6 +17,7 @@ export class DynamicFormComponent implements OnChanges{
   @Input() loading = false;
   @Input() canAdd = true;
   @Input() canEdit = true;
+  @Input() disableSubmit = false;
 
   get canSubmit(): boolean {
     return this.editMode ? this.canEdit : this.canAdd;
@@ -53,7 +54,7 @@ export class DynamicFormComponent implements OnChanges{
  submitForm(event?: Event) {
   event?.preventDefault(); // 🚨 THIS LINE FIXES YOUR ISSUE
 
-  if (this.form.invalid || this.loading) {
+  if (this.form.invalid || this.loading || this.disableSubmit) {
     this.form.markAllAsTouched();
     return;
   }

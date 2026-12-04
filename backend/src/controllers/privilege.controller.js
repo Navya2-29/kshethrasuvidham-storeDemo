@@ -46,6 +46,21 @@ async function buildPrivilegesMap(userId, roleName) {
 
 exports.buildPrivilegesMap = buildPrivilegesMap;
 
+function hasAnyPrivilegeEnabled(items) {
+  if (!Array.isArray(items)) return false;
+  return items.some(
+    (item) =>
+      item &&
+      FEATURE_MAP[item.feature_key] &&
+      (Boolean(item.can_view) ||
+        Boolean(item.can_add) ||
+        Boolean(item.can_edit) ||
+        Boolean(item.can_delete))
+  );
+}
+
+exports.hasAnyPrivilegeEnabled = hasAnyPrivilegeEnabled;
+
 async function upsertPrivilegesForUser(conn, userId, items, updatedBy) {
   const incomingMap = new Map();
   for (const item of items || []) {
@@ -178,6 +193,12 @@ exports.saveUserPrivileges = async (req, res) => {
     if (userRows[0].role_name === "SUPER_ADMIN") {
       return res.status(403).json({
         message: "SUPER_ADMIN always retains full system privileges",
+      });
+    }
+
+    if (!hasAnyPrivilegeEnabled(items)) {
+      return res.status(400).json({
+        message: "At least one privilege must be selected",
       });
     }
 

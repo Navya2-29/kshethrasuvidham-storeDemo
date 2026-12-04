@@ -17,7 +17,7 @@ export interface FieldConfig {
     mismatch?: string;
   };
   numbersOnly?: boolean;
-  options?: { label: string; value: any }[];
+  options?: { label: string; value: any; disabled?: boolean }[];
   optionsUrl?: string;
   roles?: string[];
   dependsOn?: {

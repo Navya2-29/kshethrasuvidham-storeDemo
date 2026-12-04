@@ -20,6 +20,34 @@ function canManage(loggedRole, targetRole) {
     ?.includes(targetRole);
 }
 
+async function ensureSingleSuperAdmin(targetRole, excludeUserId = null) {
+  if (String(targetRole || "").toUpperCase() !== "SUPER_ADMIN") {
+    return;
+  }
+
+  let sql = `
+    SELECT TOP 1 u.id
+    FROM users u
+    INNER JOIN roles r ON r.id = u.role_id
+    WHERE UPPER(r.role_name) = 'SUPER_ADMIN'
+      AND u.is_active = 1
+  `;
+  const params = [];
+  if (excludeUserId !== null && excludeUserId !== undefined) {
+    sql += " AND u.id != ?";
+    params.push(excludeUserId);
+  }
+
+  const [rows] = await db.query(sql, params);
+  if (rows.length > 0) {
+    const err = new Error(
+      "Only one Super Admin is allowed. Delete the existing Super Admin before creating another."
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+}
+
 // Check if a user has created any records in audit logs
 async function isUserReferenced(connOrDb, userId) {
   const tables = [
@@ -177,6 +205,8 @@ exports.createUser = async (
     throw err;
   }
 
+  await ensureSingleSuperAdmin(targetRole);
+
   const username = data.username.trim();
   const email = data.email.trim();
   const mobile = data.mobile_number.toString().trim();
@@ -269,6 +299,8 @@ exports.updateUser = async (loggedUser, userId, data) => {
     err.statusCode = 403;
     throw err;
   }
+
+  await ensureSingleSuperAdmin(newRole, userId);
 
   const email = data.email.trim();
   const mobile = data.mobile_number.toString().trim();

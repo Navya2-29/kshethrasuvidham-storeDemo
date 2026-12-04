@@ -41,7 +41,7 @@
           <!-- DROPDOWN -->
           <select *ngIf="field.type === 'select'" [formControlName]="field.name" [style.width]="field.width">
             <option value="">-- Select --</option>
-            <option *ngFor="let opt of field.options" [value]="opt.value">
+            <option *ngFor="let opt of field.options" [value]="opt.value" [disabled]="!!opt.disabled">
               {{ opt.label }}
             </option>
           </select>
@@ -93,7 +93,7 @@
 
   <!-- BUTTONS -->
   <div class="form-actions">
-    <button *ngIf="canSubmit" type="submit" [disabled]="form.invalid || loading" class="btn btn-theme waves-effect waves-light mr-2">
+    <button *ngIf="canSubmit" type="submit" [disabled]="form.invalid || loading || disableSubmit" class="btn btn-theme waves-effect waves-light mr-2">
       <i class="remixicon-save-2-fill mr-1"></i>
       {{ loading ? "Processing..." : editMode ? "Update" : "Save" }}
     </button>

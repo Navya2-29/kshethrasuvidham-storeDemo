@@ -33,18 +33,23 @@
         [fields]="fields"
         [editMode]="editMode"
         [loading]="loading"
+        [disableSubmit]="isPrivilegeMissing"
         [canAdd]="authState.hasPrivilege('master_user', 'add')"
         [canEdit]="authState.hasPrivilege('master_user', 'edit')"
         (submit)="save($event)"
         (cancel)="reset()">
         <div before-actions class="priv-jump-wrap" *ngIf="isAdminOrSuperAdmin">
-          <button type="button" class="btn-privileges-jump" (click)="scrollToPrivileges()">
-            <span>Privileges</span>
+          <button type="button" class="btn-privileges-jump" [class.priv-missing]="isPrivilegeMissing"
+            (click)="scrollToPrivileges()">
+            <span>Privileges<span class="mandatoryfiels" *ngIf="isPrivilegeRequired">*</span></span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
               stroke-linecap="round" stroke-linejoin="round">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
+          <div class="priv-required-hint" *ngIf="isPrivilegeMissing">
+            At least one privilege must be selected below before saving.
+          </div>
         </div>
       </app-dynamic-form>
     </div>
@@ -68,7 +73,7 @@
     <div class="priv-sub-header">
       <div>
         <h3 class="priv-sub-title">
-          User Privileges
+          User Privileges<span class="mandatoryfiels" *ngIf="isPrivilegeRequired">*</span>
           <span class="priv-mode-badge" *ngIf="editMode">{{ form.get('username')?.value || 'Selected User' }}</span>
           <span class="priv-mode-badge new" *ngIf="!editMode">New User</span>
         </h3>
@@ -76,12 +81,15 @@
           Configure <strong>View / Add / Edit / Delete</strong> permissions. Saved automatically when you click
           <strong>{{ editMode ? 'Update' : 'Save' }}</strong> in the user form above.
         </p>
+        <p class="priv-required-banner" *ngIf="isPrivilegeMissing">
+          Select at least one privilege (View / Add / Edit / Delete) to enable saving this user.
+        </p>
       </div>
       <div class="priv-quick-btns" *ngIf="selectedRoleName !== 'SUPER_ADMIN' && privilegeRows.length">
         <button type="button" class="btn-priv-mini" (click)="grantAllPrivileges()">Grant All</button>
         <button type="button" class="btn-priv-mini" (click)="viewOnlyAllPrivileges()">View Only</button>
         <button type="button" class="btn-priv-mini btn-priv-clear" (click)="clearAllPrivileges()">Clear All</button>
-        <button *ngIf="editMode && editId" type="button" class="btn-priv-mini btn-priv-save" (click)="savePrivilegesOnly()" [disabled]="loading">
+        <button *ngIf="editMode && editId" type="button" class="btn-priv-mini btn-priv-save" (click)="savePrivilegesOnly()" [disabled]="loading || isPrivilegeMissing">
           Save Privileges
         </button>
       </div>

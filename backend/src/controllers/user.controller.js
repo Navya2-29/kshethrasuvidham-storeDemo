@@ -1,6 +1,6 @@
 const db = require("../config/db.config");
 const userService = require("../services/user.service");
-const { upsertPrivilegesForUser, buildPrivilegesMap } = require("./privilege.controller");
+const { upsertPrivilegesForUser, buildPrivilegesMap, hasAnyPrivilegeEnabled } = require("./privilege.controller");
 
 function isAdminUser(user) {
   return user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
@@ -33,6 +33,19 @@ exports.getUserById = async (req, res, next) => {
 
 exports.createUser = async (req, res, next) => {
   try {
+    if (isAdminUser(req.user) && req.body?.role_id) {
+      const [roleRows] = await db.query(
+        `SELECT role_name FROM roles WHERE id = ?`,
+        [req.body.role_id]
+      );
+      const targetRole = String(roleRows[0]?.role_name || "").toUpperCase();
+      if (targetRole && targetRole !== "SUPER_ADMIN" && !hasAnyPrivilegeEnabled(req.body?.privileges)) {
+        return res.status(400).json({
+          message: "At least one privilege must be selected",
+        });
+      }
+    }
+
     const created = await userService.createUser(
       req.user,
       req.body
@@ -88,6 +101,24 @@ exports.createUser = async (req, res, next) => {
 
 exports.updateUser = async (req, res, next) => {
   try {
+    if (isAdminUser(req.user) && req.body?.role_id) {
+      const [roleRows] = await db.query(
+        `SELECT role_name FROM roles WHERE id = ?`,
+        [req.body.role_id]
+      );
+      const targetRole = String(roleRows[0]?.role_name || "").toUpperCase();
+      if (
+        targetRole &&
+        targetRole !== "SUPER_ADMIN" &&
+        Array.isArray(req.body?.privileges) &&
+        !hasAnyPrivilegeEnabled(req.body.privileges)
+      ) {
+        return res.status(400).json({
+          message: "At least one privilege must be selected",
+        });
+      }
+    }
+
     await userService.updateUser(
       req.user,
       req.params.id,

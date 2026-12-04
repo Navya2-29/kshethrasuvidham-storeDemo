@@ -8,6 +8,7 @@ import { DynamicTableComponent } from '../../../shared/components/dynamic-table/
 import { MasterLayoutComponent } from '../master-layout/master-layout.component';
 import { USER_COLUMNS } from '../models/user.columns';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
+import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import { HasPrivilegeDirective } from '../../../shared/directives/has-privilege.directive';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PrivilegeRow } from '../user-privileges/user-privileges.component';
@@ -95,6 +96,43 @@ export class UserComponent implements OnInit {
     return (match?.label || '').toUpperCase();
   }
 
+  get isPrivilegeRequired(): boolean {
+    return (
+      this.isAdminOrSuperAdmin &&
+      this.selectedRoleName !== 'SUPER_ADMIN'
+    );
+  }
+
+  get hasSelectedPrivileges(): boolean {
+    return this.privilegeRows.some(
+      (r) => r.can_view || r.can_add || r.can_edit || r.can_delete,
+    );
+  }
+
+  get isPrivilegeMissing(): boolean {
+    return (
+      this.isPrivilegeRequired &&
+      !this.loadingPrivileges &&
+      !this.hasSelectedPrivileges
+    );
+  }
+
+  get existingSuperAdmin(): any {
+    return (this.users || []).find(
+      (u) => String(u?.role_name || '').toUpperCase() === 'SUPER_ADMIN',
+    );
+  }
+
+  get canSelectSuperAdminRole(): boolean {
+    const existing = this.existingSuperAdmin;
+    if (!existing) return true;
+    return (
+      this.editMode &&
+      this.editId !== null &&
+      Number(existing.id) === Number(this.editId)
+    );
+  }
+
   // =========================
   // CONSTRUCTOR
   // =========================
@@ -102,6 +140,7 @@ export class UserComponent implements OnInit {
     private fb: FormBuilder,
     private userService: MasterService,
     public authState: AuthStateService,
+    private notification: SnackbarService,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -157,7 +196,8 @@ export class UserComponent implements OnInit {
     this.userService.getUsers()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((res: any) => {
-        this.users = res;
+        this.users = res || [];
+        this.updateFields();
         this.cdr.markForCheck();
       });
   }
@@ -191,7 +231,22 @@ export class UserComponent implements OnInit {
       })
       .map(field => {
         if (field.name === 'role_id') {
-          return { ...field, options: this.roleOptions };
+          const allowSuperAdmin = this.canSelectSuperAdminRole;
+          const mappedOptions = this.roleOptions.map((opt) => {
+            const isSuper = String(opt.label || '').toUpperCase() === 'SUPER_ADMIN';
+            if (isSuper && !allowSuperAdmin) {
+              return {
+                ...opt,
+                label: `${opt.label} (Already exists)`,
+                disabled: true,
+              };
+            }
+            return { ...opt, disabled: false };
+          });
+          if (!allowSuperAdmin && this.selectedRoleName === 'SUPER_ADMIN') {
+            this.form?.patchValue({ role_id: '' }, { emitEvent: false });
+          }
+          return { ...field, options: mappedOptions };
         }
         if (field.name === 'password') {
           if (this.editMode) {
@@ -223,6 +278,17 @@ export class UserComponent implements OnInit {
   save(data: any): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      return;
+    }
+    if (this.selectedRoleName === 'SUPER_ADMIN' && !this.canSelectSuperAdminRole) {
+      this.notification.error(
+        'Only one Super Admin is allowed. Delete the existing Super Admin before creating another.',
+      );
+      return;
+    }
+    if (this.isPrivilegeMissing) {
+      this.notification.error('Please select at least one privilege for this user');
+      this.scrollToPrivileges();
       return;
     }
     if (this.loading) return; 
@@ -461,6 +527,11 @@ export class UserComponent implements OnInit {
 
   savePrivilegesOnly(): void {
     if (!this.editId || this.loading || this.selectedRoleName === 'SUPER_ADMIN') return;
+    if (this.isPrivilegeMissing) {
+      this.notification.error('Please select at least one privilege');
+      this.scrollToPrivileges();
+      return;
+    }
     this.loading = true;
     const payload = this.privilegeRows.map((f) => ({
       feature_key: f.key,
