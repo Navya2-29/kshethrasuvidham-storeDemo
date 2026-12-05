@@ -34,25 +34,42 @@
   font-weight: 400;
 }
 
-.date-filter-btn {
+.period-switch {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  padding: 8px 14px;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #334155;
-  cursor: pointer;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.period-btn {
+  background: transparent;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
   transition: all 0.15s ease;
 }
 
-.date-filter-btn:hover {
+.period-btn:hover {
+  color: #0f172a;
   background: #f8fafc;
-  border-color: #cbd5e1;
+}
+
+.period-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+}
+
+.negative-value {
+  color: #dc2626 !important;
 }
 
 .calendar-icon,

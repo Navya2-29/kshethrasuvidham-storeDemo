@@ -1,8 +1,6 @@
 <div class="purchase-page-wrapper">
   <!-- Top Welcome Title -->
-  <div class="page-header-bar">
-    <h1 class="header-title">Welcome !</h1>
-  </div>
+
 
   <form class="purchase-form" [formGroup]="form" (ngSubmit)="save()">
     <!-- ================= CARD 1: HEADER INFO ================= -->
@@ -48,11 +46,11 @@
           <input id="purchase_receipt_date" type="date" formControlName="receipt_date"
             (keydown.enter)="onEnterMove($event, ['purchase_prod_0'])" />
         </div>
-
+        <!-- 
         <div class="field-box dept-field" *ngIf="storeContext.selectedDepartment() as dept">
           <label>Department</label>
           <input type="text" [value]="dept.dept_name" readonly />
-        </div>
+        </div> -->
       </div>
     </div>
 
@@ -193,8 +191,7 @@
           </div>
 
           <div class="bill-actions">
-            <button
-              id="purchase_save_btn"
+            <button id="purchase_save_btn"
               *ngIf="isEditMode ? authState.hasPrivilege('txn_purchase', 'edit') : authState.hasPrivilege('txn_purchase', 'add')"
               type="submit" class="btn-save" [disabled]="isSaving" title="Press Esc to Save">
               {{ isSaving ? "Saving..." : (isEditMode ? "Update (Esc)" : "Save (Esc)") }}

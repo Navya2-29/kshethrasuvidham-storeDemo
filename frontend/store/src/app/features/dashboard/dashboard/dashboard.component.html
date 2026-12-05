@@ -8,11 +8,12 @@
     </div>
 
     <div class="header-right">
-      <button type="button" class="date-filter-btn">
-
-        <span>Current Month</span>
-
-      </button>
+      <div class="period-switch" role="group" aria-label="Dashboard period">
+        <button type="button" class="period-btn" [class.active]="selectedPeriod === 'today'"
+          (click)="changePeriod('today')">Today</button>
+        <button type="button" class="period-btn" [class.active]="selectedPeriod === 'month'"
+          (click)="changePeriod('month')">This Month</button>
+      </div>
     </div>
   </div>
 
@@ -40,10 +41,7 @@
         </div>
         <div class="card-details">
           <span class="card-label">Total Sales</span>
-          <h3 class="card-value">₹ {{ dashboard.totalSales || 0 }}</h3>
-          <!-- <span class="trend-badge trend-up">
-            <span class="trend-arrow">↑</span> 12%
-          </span> -->
+          <h3 class="card-value">₹ {{ (dashboard.totalSales || 0) | number:'1.2-2' }}</h3>
         </div>
       </div>
 
@@ -59,10 +57,7 @@
         </div>
         <div class="card-details">
           <span class="card-label">Total Purchase</span>
-          <h3 class="card-value">₹ {{ dashboard.totalPurchase || 0 }}</h3>
-          <!-- <span class="trend-badge trend-blue">
-            <span class="trend-arrow">↑</span> 8%
-          </span> -->
+          <h3 class="card-value">₹ {{ (dashboard.totalPurchase || 0) | number:'1.2-2' }}</h3>
         </div>
       </div>
 
@@ -77,11 +72,7 @@
         </div>
         <div class="card-details">
           <span class="card-label">Revenue</span>
-          <h3 class="card-value">{{ (dashboard.revenue || 0) < 0 ? '-' : '' }}{{ (dashboard.revenue || 0) < 0 ?
-              (-dashboard.revenue) : (dashboard.revenue || 0) }}</h3>
-              <!-- <span class="trend-badge trend-down">
-                <span class="trend-arrow">↓</span> 5%
-              </span> -->
+          <h3 class="card-value" [class.negative-value]="(dashboard.revenue || 0) < 0">{{ (dashboard.revenue || 0) < 0 ? '-' : '' }}₹ {{ ((dashboard.revenue || 0) < 0 ? -dashboard.revenue : (dashboard.revenue || 0)) | number:'1.2-2' }}</h3>
         </div>
       </div>
 
@@ -98,10 +89,7 @@
         </div>
         <div class="card-details">
           <span class="card-label">Profit</span>
-          <h3 class="card-value">₹ {{ dashboard.profit || 0 }}</h3>
-          <!-- <span class="trend-badge trend-up">
-            <span class="trend-arrow">↑</span> 20%
-          </span> -->
+          <h3 class="card-value" [class.negative-value]="(dashboard.profit || 0) < 0">{{ (dashboard.profit || 0) < 0 ? '-' : '' }}₹ {{ ((dashboard.profit || 0) < 0 ? -dashboard.profit : (dashboard.profit || 0)) | number:'1.2-2' }}</h3>
         </div>
       </div>
 
@@ -121,7 +109,7 @@
         </div>
         <div class="card-details">
           <span class="card-label">Today Sales</span>
-          <h3 class="card-value">₹ {{ dashboard.todaySales || 0 }}</h3>
+          <h3 class="card-value">₹ {{ (dashboard.todaySales || 0) | number:'1.2-2' }}</h3>
         </div>
       </div>
 
@@ -137,7 +125,7 @@
         </div>
         <div class="card-details">
           <span class="card-label">Today Purchase</span>
-          <h3 class="card-value">₹ {{ dashboard.todayPurchase || 0 }}</h3>
+          <h3 class="card-value">₹ {{ (dashboard.todayPurchase || 0) | number:'1.2-2' }}</h3>
         </div>
       </div>
 
@@ -155,7 +143,7 @@
         </div>
         <div class="card-details">
           <span class="card-label">Products</span>
-          <h3 class="card-value">{{ dashboard.totalProducts || 0 }}</h3>
+          <h3 class="card-value">{{ (dashboard.totalProducts || 0) | number:'1.0-0' }}</h3>
         </div>
       </div>
 
@@ -173,7 +161,7 @@
         </div>
         <div class="card-details">
           <span class="card-label">Total Bills</span>
-          <h3 class="card-value">{{ dashboard.totalBills ?? dashboard.totalOrders ?? 0 }}</h3>
+          <h3 class="card-value">{{ (dashboard.totalBills ?? dashboard.totalOrders ?? 0) | number:'1.0-0' }}</h3>
         </div>
       </div>
 
@@ -195,7 +183,7 @@
         </div>
         <div class="stock-info">
           <span class="stock-title">Total Stock Available</span>
-          <h2 class="stock-number">{{ dashboard.totalStock || 0 }}</h2>
+          <h2 class="stock-number">{{ (dashboard.totalStock || 0) | number:'1.0-2' }}</h2>
         </div>
       </div>
 
@@ -237,9 +225,9 @@
                 <b>{{ item.product_name }}</b>
               </td>
               <td class="text-center">
-                <span class="qty-pill">{{ item.qty }}</span>
+                <span class="qty-pill">{{ item.qty | number:'1.0-2' }}</span>
               </td>
-              <td class="text-right amount-col">₹ {{ item.amount }}</td>
+              <td class="text-right amount-col">₹ {{ (item.amount || 0) | number:'1.2-2' }}</td>
             </tr>
             <tr *ngIf="!dashboard.topProducts?.length">
               <td colspan="3" class="no-data">No top selling products found</td>

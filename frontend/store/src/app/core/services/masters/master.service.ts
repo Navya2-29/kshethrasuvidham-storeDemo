@@ -510,11 +510,10 @@ export class MasterService {
   }
 
   // --------------------dashboard--------------
-  getDashboard() {
-    return this.http.get(
-      `${this.API}/dashboard`,
-
-    );
+  getDashboard(period: 'today' | 'month' = 'month') {
+    return this.http.get(`${this.API}/dashboard`, {
+      params: { period },
+    });
   }
 
   // --------------------user privileges--------------
