@@ -24,7 +24,7 @@
   height: 100%;
   display: grid;
   grid-template-rows:
-    auto minmax(0, 1fr) auto;
+    auto auto minmax(0, 1fr) auto;
   gap: 6px;
   padding: 6px;
   overflow: hidden;
@@ -216,6 +216,110 @@ input[readonly] {
   border-radius: 9px;
   margin-left: 2px;
   line-height: 1;
+}
+
+.bill-tabs-bar {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 4px 8px;
+  overflow-x: auto;
+}
+
+.bill-tabs-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.bill-tab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+
+.bill-tab-item:hover {
+  background: #eef2ff;
+  border-color: #93c5fd;
+  color: #1e40af;
+}
+
+.bill-tab-item.is-active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+}
+
+.bill-tab-meta {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.08);
+  color: inherit;
+}
+
+.bill-tab-item.is-active .bill-tab-meta {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.bill-tab-close {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.bill-tab-close:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.bill-tab-add {
+  width: auto;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px dashed #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.bill-tab-add:hover {
+  background: #dbeafe;
+  border-color: #3b82f6;
 }
 
 /* ================= PRODUCT SECTION ================= */
@@ -708,7 +812,7 @@ input[readonly] {
   }
 
   .pos-screen {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
 
   .header-bar {

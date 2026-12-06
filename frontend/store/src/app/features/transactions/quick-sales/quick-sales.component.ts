@@ -33,24 +33,26 @@ import {
   formatPaymentSummary,
   PaymentEntry,
 } from '../../../core/utils/payment.util';
+import { getTodayDateString } from '../../../core/utils/date.util';
 
-export interface PendingSale {
+export interface BillTab {
   id: string;
-  tempId: string;
-  createdAt: string;
-  customer_name?: string;
-  customer_mobile?: string;
-  department_id?: number | string;
-  receipt_date?: string;
+  label: string;
+  customer_name: string;
+  customer_mobile: string;
+  department_id: number | string;
+  receipt_date: string;
   totalSellingPrice: number | string;
   total_amount: number;
   discount_percent: number;
   discount: number;
   other_amount: number;
   billAmount: number;
-  payment_mode: string;
-  payments?: PaymentEntry[];
-  lastDiscountMode?: 'percent' | 'rupee';
+  cashAmount: number;
+  upiAmount: number;
+  isSinglePaymentAuto: boolean;
+  lastEditedPaymentIndex: number | null;
+  lastDiscountMode: 'percent' | 'rupee';
   items: any[];
 }
 
@@ -86,11 +88,10 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
   private isSinglePaymentAuto = true;
   private lastEditedPaymentIndex: number | null = null;
 
-  // Pending / Hold Bills
-  pendingBills: PendingSale[] = [];
-  activePendingId: string | null = null;
-  showPendingModal = false;
-  viewingPendingBill: PendingSale | null = null;
+  // Multi-Tab Billing
+  billTabs: BillTab[] = [];
+  activeTabId: string = '';
+  private tabCounter = 0;
 
   private destroy$ = new Subject<void>();
   readonly storeContext = inject(StoreContextService);
@@ -110,9 +111,8 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.buildForm();
-    this.addRow();
+    this.initBillTabs();
     this.watchHeaderFields();
-    this.loadPendingBills();
     this.loadProducts();
     this.loadDepartments();
 
@@ -163,11 +163,15 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  get todayDate(): string {
+    return getTodayDateString();
+  }
+
   /* =========================================
      FORM BUILD
   ========================================= */
   buildForm(): void {
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.todayDate;
     this.salesForm = this.fb.group({
       order_no: [''],
       invoice_no: ['Auto on Payment'],
@@ -591,23 +595,7 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     });
   }
 
-  addRow(): void {
-    const lastIndex = this.items.length - 1;
-
-    if (lastIndex >= 0) {
-      const lastRow = this.items.at(lastIndex);
-      if (lastRow.invalid) {
-        lastRow.markAllAsTouched();
-        this.notification.error(
-          'Please complete current row before adding new one',
-        );
-        return;
-      }
-    }
-
-    const row = this.createRow();
-    this.items.push(row);
-
+  private attachRowListeners(row: FormGroup): void {
     row.valueChanges.subscribe(() => {
       this.calculateRow(row);
       this.calculateTotals();
@@ -659,6 +647,25 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
 
       this.calculateRow(row);
     });
+  }
+
+  addRow(): void {
+    const lastIndex = this.items.length - 1;
+
+    if (lastIndex >= 0) {
+      const lastRow = this.items.at(lastIndex);
+      if (lastRow.invalid) {
+        lastRow.markAllAsTouched();
+        this.notification.error(
+          'Please complete current row before adding new one',
+        );
+        return;
+      }
+    }
+
+    const row = this.createRow();
+    this.items.push(row);
+    this.attachRowListeners(row);
   }
 
   removeRow(index: number): void {
@@ -1006,6 +1013,7 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
       this.payments.at(1)?.patchValue({ amount: 0 }, { emitEvent: false });
     }
     this.syncSummaryPaymentMode();
+    this.snapshotCurrentTab();
   }
 
   roundAmount(value: number): number {
@@ -1017,7 +1025,7 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
       this.items.removeAt(0);
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.todayDate;
 
     this.salesForm.reset({
       order_no: '',
@@ -1037,7 +1045,6 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
       bank_name: '',
     });
 
-    this.activePendingId = null;
     this.lastDiscountMode = 'rupee';
     this.billAmount = 0;
     this.isSinglePaymentAuto = true;
@@ -1047,32 +1054,235 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
   }
 
   /* =========================================
-     PENDING / HOLD BILLS FUNCTIONALITY
+     MULTI-TAB BILLING
   ========================================= */
-  loadPendingBills(): void {
-    try {
-      const data = localStorage.getItem('ks_pending_sales');
-      this.pendingBills = data ? JSON.parse(data) : [];
-    } catch {
-      this.pendingBills = [];
+  private createEmptyTab(): BillTab {
+    this.tabCounter += 1;
+    const today = this.todayDate;
+    const deptId =
+      this.salesForm?.get('department_id')?.value ||
+      this.storeContext.selectedDepartmentId() ||
+      this.departments[0]?.id ||
+      '';
+    return {
+      id: `tab_${this.tabCounter}_${Date.now()}`,
+      label: `Bill ${this.tabCounter}`,
+      customer_name: '',
+      customer_mobile: '',
+      department_id: deptId,
+      receipt_date: today,
+      totalSellingPrice: 0,
+      total_amount: 0,
+      discount_percent: 0,
+      discount: 0,
+      other_amount: 0,
+      billAmount: 0,
+      cashAmount: 0,
+      upiAmount: 0,
+      isSinglePaymentAuto: true,
+      lastEditedPaymentIndex: null,
+      lastDiscountMode: 'rupee',
+      items: [],
+    };
+  }
+
+  private initBillTabs(): void {
+    this.tabCounter = 0;
+    const firstTab = this.createEmptyTab();
+    this.billTabs = [firstTab];
+    this.activeTabId = firstTab.id;
+    this.addRow();
+    this.snapshotCurrentTab();
+  }
+
+  trackByTabId(_index: number, tab: BillTab): string {
+    return tab.id;
+  }
+
+  getTabAmount(tab: BillTab): number {
+    if (tab.id === this.activeTabId) {
+      return this.hasValidItems ? this.billAmount : 0;
     }
+    const hasItems = (tab.items || []).some(
+      (it: any) => !!it.product_id && Number(it.qty) > 0,
+    );
+    return hasItems ? Number(tab.billAmount || 0) : 0;
+  }
+
+  private snapshotCurrentTab(): void {
+    if (!this.activeTabId || !this.billTabs.length || !this.salesForm) return;
+    const idx = this.billTabs.findIndex((t) => t.id === this.activeTabId);
+    if (idx < 0) return;
+
+    this.billTabs[idx] = {
+      ...this.billTabs[idx],
+      customer_name: this.salesForm.get('customer_name')?.value || '',
+      customer_mobile: this.salesForm.get('customer_mobile')?.value || '',
+      department_id: this.salesForm.get('department_id')?.value || '',
+      receipt_date: this.todayDate,
+      totalSellingPrice: this.totalSellingPrice,
+      total_amount: Number(this.salesForm.get('total_amount')?.value || 0),
+      discount_percent: Number(this.salesForm.get('discount_percent')?.value || 0),
+      discount: Number(this.salesForm.get('discount')?.value || 0),
+      other_amount: Number(this.salesForm.get('other_amount')?.value || 0),
+      billAmount: this.billAmount,
+      cashAmount: Number(this.payments.at(0)?.get('amount')?.value || 0),
+      upiAmount: Number(this.payments.at(1)?.get('amount')?.value || 0),
+      isSinglePaymentAuto: this.isSinglePaymentAuto,
+      lastEditedPaymentIndex: this.lastEditedPaymentIndex,
+      lastDiscountMode: this.lastDiscountMode,
+      items: this.items.controls.map((c) => c.getRawValue()),
+    };
+  }
+
+  private loadTabIntoForm(tab: BillTab): void {
+    while (this.items.length) {
+      this.items.removeAt(0);
+    }
+
+    const fallbackDept =
+      tab.department_id ||
+      this.storeContext.selectedDepartmentId() ||
+      this.departments[0]?.id ||
+      '';
+
+    this.salesForm.patchValue(
+      {
+        order_no: '',
+        invoice_no: 'Auto on Payment',
+        customer_name: tab.customer_name || '',
+        customer_mobile: tab.customer_mobile || '',
+        department_id: fallbackDept,
+        receipt_date: this.todayDate,
+        discount_percent: tab.discount_percent || 0,
+        discount: tab.discount || 0,
+        total_amount: tab.total_amount || 0,
+        bill_amount: tab.billAmount || 0,
+        other_amount: tab.other_amount || 0,
+        cheque_date: '',
+        cheque_no: '',
+        bank_name: '',
+      },
+      { emitEvent: false },
+    );
+
+    this.lastDiscountMode = tab.lastDiscountMode || 'rupee';
+    this.totalSellingPrice = tab.totalSellingPrice || 0;
+    this.billAmount = Number(tab.billAmount || 0);
+    this.isSinglePaymentAuto = tab.isSinglePaymentAuto ?? true;
+    this.lastEditedPaymentIndex = tab.lastEditedPaymentIndex ?? null;
+
+    this.setTwoPaymentRows(Number(tab.cashAmount || 0), Number(tab.upiAmount || 0));
+
+    const tabItems = tab.items || [];
+    if (tabItems.length > 0) {
+      tabItems.forEach((itemData: any) => {
+        const row = this.createRow();
+        const pId = Number(itemData.product_id);
+        const stock = pId ? this.getStock(pId) : Number(itemData.stock_qty || 0);
+        const qty = Number(itemData.qty || 1);
+        const inHand = pId && this.stockMap.size > 0
+          ? Math.max(0, stock - qty)
+          : Number(itemData.in_hand_qty || 0);
+
+        row.patchValue(
+          {
+            product_id: itemData.product_id || '',
+            product_code: itemData.product_code || '',
+            product_name: itemData.product_name || '',
+            author: itemData.author || '',
+            publisher: itemData.publisher || '',
+            qty,
+            unit: itemData.unit || 'Nos',
+            gst_percent: itemData.gst_percent || 0,
+            mrp: itemData.mrp || 0,
+            cost_price: itemData.cost_price || 0,
+            selling_price: itemData.selling_price || 0,
+            is_price_editable: !!itemData.is_price_editable,
+            stock_qty: stock,
+            in_hand_qty: inHand,
+            cgst: itemData.cgst || 0,
+            sgst: itemData.sgst || 0,
+            amount: itemData.amount || 0,
+          },
+          { emitEvent: false },
+        );
+
+        this.items.push(row);
+        this.attachRowListeners(row);
+      });
+    } else {
+      this.addRow();
+    }
+
+    this.syncSummaryPaymentMode();
     this.cdr.markForCheck();
   }
 
-  savePendingBills(): void {
-    try {
-      localStorage.setItem('ks_pending_sales', JSON.stringify(this.pendingBills));
-    } catch (e) {
-      console.error('Error saving pending bills to localStorage', e);
-    }
-    this.cdr.markForCheck();
+  openNewBillTab(): void {
+    this.snapshotCurrentTab();
+    const newTab = this.createEmptyTab();
+    this.billTabs = [...this.billTabs, newTab];
+    this.activeTabId = newTab.id;
+    this.loadTabIntoForm(newTab);
+    this.notification.success(`Opened ${newTab.label}`);
+    setTimeout(() => this.focusElement('prod_0'), 100);
   }
 
-  generateTempId(): string {
-    const key = 'ks_hold_counter';
-    let counter = parseInt(localStorage.getItem(key) || '0', 10) + 1;
-    localStorage.setItem(key, counter.toString());
-    return `HOLD-${String(counter).padStart(3, '0')}`;
+  switchTab(tabId: string): void {
+    if (!tabId || tabId === this.activeTabId) return;
+    const target = this.billTabs.find((t) => t.id === tabId);
+    if (!target) return;
+
+    this.snapshotCurrentTab();
+    this.activeTabId = target.id;
+    this.loadTabIntoForm(target);
+
+    const hasFirstProd = !!this.items.at(0)?.get('product_id')?.value;
+    setTimeout(() => this.focusElement(hasFirstProd ? 'qty_0' : 'prod_0'), 100);
+  }
+
+  cycleNextTab(): void {
+    if (this.billTabs.length <= 1) return;
+    const curIdx = this.billTabs.findIndex((t) => t.id === this.activeTabId);
+    const nextTab = this.billTabs[(curIdx + 1) % this.billTabs.length];
+    if (nextTab) {
+      this.switchTab(nextTab.id);
+    }
+  }
+
+  closeTab(tabId: string, event?: Event): void {
+    event?.stopPropagation();
+    const idx = this.billTabs.findIndex((t) => t.id === tabId);
+    if (idx < 0) return;
+
+    if (this.billTabs.length <= 1) {
+      this.newBill();
+      return;
+    }
+
+    if (tabId === this.activeTabId) {
+      this.snapshotCurrentTab();
+    }
+
+    const tab = this.billTabs[idx];
+    const hasItems = (tab.items || []).some(
+      (it: any) => !!it.product_id && Number(it.qty) > 0,
+    );
+    if (hasItems && !confirm(`Close ${tab.label} and discard its items?`)) {
+      return;
+    }
+
+    this.billTabs = this.billTabs.filter((t) => t.id !== tabId);
+
+    if (tabId === this.activeTabId) {
+      const nextTab = this.billTabs[Math.min(idx, this.billTabs.length - 1)];
+      this.activeTabId = nextTab.id;
+      this.loadTabIntoForm(nextTab);
+    }
+
+    this.cdr.markForCheck();
+    setTimeout(() => this.focusElement('prod_0'), 100);
   }
 
   newBill(): void {
@@ -1082,202 +1292,15 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
 
     if (hasItems) {
       const confirmNew = confirm(
-        'Start a new bill? Any unheld changes on this screen will be discarded. (Click Cancel and click "Hold Bill" if you want to keep them).',
+        'Clear this bill tab? (Tip: Press F6 to keep this bill and open a new tab).',
       );
       if (!confirmNew) return;
     }
 
-    this.activePendingId = null;
     this.resetForm();
-    this.notification.success('New bill session started');
+    this.snapshotCurrentTab();
+    this.notification.success('Bill tab cleared');
     setTimeout(() => this.focusElement('prod_0'), 150);
-  }
-
-  holdBill(): void {
-    const validItems = this.items.controls
-      .filter((c) => !!c.get('product_id')?.value && Number(c.get('qty')?.value) > 0)
-      .map((c) => c.getRawValue());
-
-    if (!validItems.length) {
-      this.notification.error('Cannot hold an empty bill. Please add at least one product.');
-      return;
-    }
-
-    const tempId = this.activePendingId || this.generateTempId();
-    const rawPayments = this.getPaymentsRaw();
-    const pendingSale: PendingSale = {
-      id: tempId,
-      tempId,
-      createdAt: new Date().toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      }),
-      customer_name: this.salesForm.get('customer_name')?.value || '',
-      customer_mobile: this.salesForm.get('customer_mobile')?.value || '',
-      department_id: this.salesForm.get('department_id')?.value,
-      receipt_date: this.salesForm.get('receipt_date')?.value,
-      totalSellingPrice: this.totalSellingPrice,
-      total_amount: Number(this.salesForm.get('total_amount')?.value || 0),
-      discount_percent: Number(this.salesForm.get('discount_percent')?.value || 0),
-      discount: Number(this.salesForm.get('discount')?.value || 0),
-      other_amount: Number(this.salesForm.get('other_amount')?.value || 0),
-      billAmount: this.billAmount,
-      payment_mode: formatPaymentSummary(rawPayments, this.salesForm.get('payment_mode')?.value || 'Cash'),
-      payments: rawPayments,
-      lastDiscountMode: this.lastDiscountMode,
-      items: validItems,
-    };
-
-    const existingIdx = this.pendingBills.findIndex((p) => p.id === tempId);
-    if (existingIdx >= 0) {
-      this.pendingBills[existingIdx] = pendingSale;
-    } else {
-      this.pendingBills.unshift(pendingSale);
-    }
-
-    this.savePendingBills();
-    this.activePendingId = null;
-    this.resetForm();
-    this.notification.success(`Bill held successfully as ${tempId}`);
-    setTimeout(() => this.focusElement('prod_0'), 150);
-  }
-
-  openPendingModal(): void {
-    this.loadPendingBills();
-    this.viewingPendingBill = null;
-    this.showPendingModal = true;
-    this.cdr.markForCheck();
-  }
-
-  closePendingModal(): void {
-    this.showPendingModal = false;
-    this.viewingPendingBill = null;
-    this.cdr.markForCheck();
-  }
-
-  resumeBill(bill: PendingSale): void {
-    const hasCurrentItems = this.items.controls.some(
-      (c) => !!c.get('product_id')?.value && Number(c.get('qty')?.value) > 0,
-    );
-
-    if (hasCurrentItems && this.activePendingId !== bill.id) {
-      const confirmResume = confirm(
-        `Current screen has active items. Discard current screen and load held bill ${bill.tempId}? (Click Cancel and click "Hold Bill" first if you want to keep current items).`,
-      );
-      if (!confirmResume) return;
-    }
-
-    while (this.items.length) {
-      this.items.removeAt(0);
-    }
-
-    this.salesForm.patchValue(
-      {
-        customer_name: bill.customer_name || '',
-        customer_mobile: bill.customer_mobile || '',
-        department_id: bill.department_id || this.salesForm.get('department_id')?.value,
-        receipt_date: bill.receipt_date || new Date().toISOString().split('T')[0],
-        discount_percent: bill.discount_percent || 0,
-        discount: bill.discount || 0,
-        other_amount: bill.other_amount || 0,
-        payment_mode: bill.payment_mode || 'Cash',
-      },
-      { emitEvent: false },
-    );
-
-    this.lastDiscountMode = bill.lastDiscountMode || 'rupee';
-
-    let cashAmt = 0;
-    let upiAmt = 0;
-    if (Array.isArray(bill.payments) && bill.payments.length > 0) {
-      bill.payments.forEach((p) => {
-        const mode = String(p.payment_mode || '').toLowerCase();
-        if (mode.includes('upi') || mode === 'up') {
-          upiAmt += Number(p.amount || 0);
-        } else {
-          cashAmt += Number(p.amount || 0);
-        }
-      });
-    } else if (String(bill.payment_mode || '').toLowerCase().includes('upi')) {
-      upiAmt = Number(bill.billAmount || 0);
-    } else {
-      cashAmt = Number(bill.billAmount || 0);
-    }
-    this.setTwoPaymentRows(
-      Math.round(cashAmt * 100) / 100,
-      Math.round(upiAmt * 100) / 100,
-    );
-    this.isSinglePaymentAuto = upiAmt === 0;
-
-    bill.items.forEach((itemData: any) => {
-      const row = this.createRow();
-      row.patchValue(
-        {
-          product_id: itemData.product_id,
-          product_code: itemData.product_code,
-          product_name: itemData.product_name,
-          author: itemData.author || '',
-          publisher: itemData.publisher || '',
-          qty: itemData.qty,
-          unit: itemData.unit || 'Nos',
-          gst_percent: itemData.gst_percent || 0,
-          mrp: itemData.mrp || 0,
-          cost_price: itemData.cost_price || 0,
-          selling_price: itemData.selling_price || 0,
-          is_price_editable: !!itemData.is_price_editable,
-          stock_qty: itemData.stock_qty || 0,
-          in_hand_qty: itemData.in_hand_qty || 0,
-          cgst: itemData.cgst || 0,
-          sgst: itemData.sgst || 0,
-          amount: itemData.amount || 0,
-        },
-        { emitEvent: false },
-      );
-
-      row.valueChanges.subscribe(() => {
-        this.calculateRow(row);
-        this.calculateTotals();
-      });
-
-      this.items.push(row);
-    });
-
-    if (this.items.length === 0) {
-      this.addRow();
-    }
-
-    this.activePendingId = bill.tempId;
-    this.closePendingModal();
-    this.calculateTotals();
-    this.notification.success(`Loaded pending bill ${bill.tempId}`);
-    setTimeout(() => this.focusElement('qty_0'), 150);
-  }
-
-  discardPendingBill(bill: PendingSale, event?: Event): void {
-    if (event) event.stopPropagation();
-    if (!confirm(`Are you sure you want to cancel and remove pending bill ${bill.tempId}?`)) {
-      return;
-    }
-    this.pendingBills = this.pendingBills.filter((p) => p.id !== bill.id);
-    this.savePendingBills();
-    if (this.activePendingId === bill.id) {
-      this.activePendingId = null;
-    }
-    if (this.viewingPendingBill?.id === bill.id) {
-      this.viewingPendingBill = null;
-    }
-    this.notification.success(`Pending bill ${bill.tempId} removed`);
-    this.cdr.markForCheck();
-  }
-
-  viewPendingDetails(bill: PendingSale, event?: Event): void {
-    if (event) event.stopPropagation();
-    this.viewingPendingBill = bill;
-    this.cdr.markForCheck();
   }
 
   get isPartialPayment(): boolean {
@@ -1291,10 +1314,6 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      if (this.showPendingModal) {
-        this.closePendingModal();
-        return;
-      }
       if (!this.showReceipt && !this.isSaving && this.isPartialPayment) {
         this.saveBill();
       }
@@ -1304,18 +1323,14 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     if (event.key === 'F1') {
       event.preventDefault();
       event.stopPropagation();
-      if (this.showPendingModal) {
-        this.closePendingModal();
-      } else {
-        this.openPendingModal();
-      }
+      this.cycleNextTab();
       return;
     }
 
     if (event.key === 'F6') {
       event.preventDefault();
       event.stopPropagation();
-      this.holdBill();
+      this.openNewBillTab();
       return;
     }
 
@@ -1349,7 +1364,7 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
   }
 
   saveWithPaymentMode(mode: 'Cash' | 'UPI'): void {
-    if (this.showPendingModal || this.showReceipt || this.isSaving) return;
+    if (this.showReceipt || this.isSaving) return;
     if (!this.authState.hasPrivilege('txn_quick_sales', 'add')) return;
 
     // 1. First select the payment mode (full bill to Cash or UPI) and update UI immediately
@@ -1420,7 +1435,7 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     const payload = {
       order_no: form.order_no,
       invoice_no: form.invoice_no,
-      receipt_date: form.receipt_date,
+      receipt_date: this.todayDate,
       department_id: form.department_id,
       customer_name: form.customer_name,
       customer_mobile: form.customer_mobile,
@@ -1498,13 +1513,16 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
           console.warn('Could not cache completed sale', e);
         }
 
-        if (this.activePendingId) {
-          this.pendingBills = this.pendingBills.filter((p) => p.id !== this.activePendingId);
-          this.savePendingBills();
-          this.activePendingId = null;
+        if (this.billTabs.length > 1) {
+          const completedIdx = this.billTabs.findIndex((t) => t.id === this.activeTabId);
+          this.billTabs = this.billTabs.filter((t) => t.id !== this.activeTabId);
+          const nextTab = this.billTabs[Math.min(Math.max(0, completedIdx), this.billTabs.length - 1)];
+          this.activeTabId = nextTab.id;
+          this.loadTabIntoForm(nextTab);
+        } else {
+          this.resetForm();
+          this.snapshotCurrentTab();
         }
-
-        this.resetForm();
         this.loadProducts();
 
         const deptId = form.department_id || this.storeContext.selectedDepartmentId() || this.departments[0]?.id;

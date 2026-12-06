@@ -3,8 +3,7 @@
   <div class="header-bar">
     <div class="field-box invoice-box">
       <label>Invoice No</label>
-      <input type="text" [value]="activePendingId ? (activePendingId + ' (Held)') : 'Invoice no'"
-        class="invoice-display-input" [class.is-held]="!!activePendingId" readonly
+      <input type="text" value="Invoice no" class="invoice-display-input" readonly
         title="Official bill number is generated automatically upon payment" />
     </div>
 
@@ -16,7 +15,9 @@
 
     <div class="field-box date-box">
       <label>Date</label>
-      <input type="date" formControlName="receipt_date" />
+      <input type="date" formControlName="receipt_date" [min]="todayDate" [max]="todayDate"
+        readonly tabindex="-1" (keydown)="$event.preventDefault()"
+        title="Current date is locked for Quick Sales" />
     </div>
 
     <div class="field-box dept-box" *ngIf="storeContext.isMultiDepartment()">
@@ -31,30 +32,34 @@
 
     <!-- ACTION BUTTONS IN HEADER -->
     <div class="header-actions">
-      <button type="button" class="header-btn btn-new" (click)="newBill()" title="Start a new empty bill (F9)">
+      <button type="button" class="header-btn btn-new" (click)="newBill()" title="Clear current bill tab (F9)">
         <span class="btn-icon">＋</span> New (F9)
       </button>
 
-      <button type="button" class="header-btn btn-hold" (click)="holdBill()"
-        title="Hold current bill and clear for next customer (F6)">
-        <span class="btn-icon">⏸</span> Hold Bill (F6)
-      </button>
-
-      <button type="button" class="header-btn btn-pending" (click)="openPendingModal()"
-        title="View and resume held bills (F1)">
-        <span class="btn-icon">📋</span> Pending Bills (F1)
-        <span class="pending-count-badge" *ngIf="pendingBills.length > 0">{{ pendingBills.length }}</span>
-      </button>
-
-      <!-- <button type="button" class="header-btn btn-sales-list" (click)="openSalesList()"
-        title="View completed sales list (F8)">
-        <span class="btn-icon">📑</span> Sales List (F8)
-      </button>
-
-      <button type="button" class="header-btn btn-cancelled" (click)="openCancelledBills()"
-        title="View cancelled bills log">
-        <span class="btn-icon">🚫</span> Cancelled Bills
+      <!-- <button type="button" class="header-btn btn-pending" (click)="openNewBillTab()"
+        title="Keep current bill and open a new tab (F6)">
+        <span class="btn-icon">🗂</span> New Tab (F6)
       </button> -->
+    </div>
+  </div>
+
+  <!-- ================= BILL TABS BAR ================= -->
+  <div class="bill-tabs-bar">
+    <div class="bill-tabs-list">
+      <div *ngFor="let tab of billTabs; trackBy: trackByTabId" class="bill-tab-item"
+        [class.is-active]="tab.id === activeTabId" (click)="switchTab(tab.id)"
+        [title]="'Switch to ' + tab.label + ' (F1 cycles tabs)'">
+        <span class="bill-tab-label">{{ tab.label }}</span>
+        <span class="bill-tab-meta" *ngIf="getTabAmount(tab) > 0">
+          ₹{{ getTabAmount(tab) | number:'1.0-2' }}
+        </span>
+        <button *ngIf="billTabs.length > 1" type="button" class="bill-tab-close" (click)="closeTab(tab.id, $event)"
+          title="Close tab">×</button>
+      </div>
+
+      <button type="button" class="bill-tab-add" (click)="openNewBillTab()" title="Open new bill tab (F6)">
+        + New Tab (F6)
+      </button>
     </div>
   </div>
 
@@ -180,8 +185,7 @@
 
       <div class="payments-stack" formArrayName="payments">
         <div class="payment-entry-row" *ngFor="let pay of payments.controls; let pi = index" [formGroupName]="pi">
-          <div class="pay-mode-label"
-            [class.is-active]="(pay.get('amount')?.value || 0) > 0"
+          <div class="pay-mode-label" [class.is-active]="(pay.get('amount')?.value || 0) > 0"
             (click)="focusElement('pay_amt_' + pi)"
             [title]="pi === 0 ? 'Cash Payment (Press F7 to select Cash & Print)' : 'UPI Payment (Press F11 to select UPI & Print)'">
             {{ pay.get('payment_mode')?.value }} ({{ pi === 0 ? 'F7' : 'F11' }})
@@ -207,111 +211,3 @@
 <!-- ================= RECEIPT (HIDDEN / AUTO PRINT) ================= -->
 <app-receipt-print *ngIf="showReceipt" [bill]="receiptData">
 </app-receipt-print>
-
-<!-- ================= PENDING BILLS MODAL ================= -->
-<div class="modal-backdrop" *ngIf="showPendingModal" (click)="closePendingModal()">
-  <div class="pending-modal" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <div class="modal-title-group">
-        <h3>Pending Bills (Hold Queue)</h3>
-        <span class="modal-count-badge">{{ pendingBills.length }} Held</span>
-      </div>
-      <button type="button" class="modal-close-btn" (click)="closePendingModal()" title="Close (Esc)">✕</button>
-    </div>
-
-    <div class="modal-body">
-      <!-- VIEW SPECIFIC HELD BILL DETAILS PREVIEW -->
-      <div class="pending-preview-panel" *ngIf="viewingPendingBill as viewBill">
-        <div class="preview-header">
-          <div>
-            <strong>Details for {{ viewBill.tempId }}</strong>
-            <span class="preview-time">{{ viewBill.createdAt }}</span>
-          </div>
-          <button type="button" class="btn-back-list" (click)="viewingPendingBill = null">← Back to List</button>
-        </div>
-
-        <table class="preview-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Product</th>
-              <th>Qty</th>
-              <th>Rate</th>
-              <th>Amt</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let it of viewBill.items; let idx = index">
-              <td>{{ idx + 1 }}</td>
-              <td>{{ it.product_code }} - {{ it.product_name }}</td>
-              <td>{{ it.qty }}</td>
-              <td>{{ it.selling_price | number:'1.2-2' }}</td>
-              <td>{{ it.amount | number:'1.2-2' }}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="preview-footer">
-          <div class="preview-summary">
-            <span>Discount: {{ viewBill.discount | number:'1.2-2' }}</span>
-            <span class="preview-total">Grand Total: ₹{{ viewBill.billAmount | number:'1.2-2' }}</span>
-          </div>
-          <button type="button" class="btn-resume-preview" (click)="resumeBill(viewBill)">
-            Resume this Bill
-          </button>
-        </div>
-      </div>
-
-      <!-- MAIN PENDING BILLS LIST TABLE -->
-      <div class="pending-list-table-container" *ngIf="!viewingPendingBill">
-        <div class="empty-pending-state" *ngIf="pendingBills.length === 0">
-          <div class="empty-icon">📂</div>
-          <p>No bills currently on hold.</p>
-          <small>Click <b>Hold Bill (F6)</b> while billing to temporarily hold a customer's bill.</small>
-        </div>
-
-        <table class="pending-table" *ngIf="pendingBills.length > 0">
-          <thead>
-            <tr>
-              <th>Hold ID</th>
-              <th>Time</th>
-              <th>Customer</th>
-              <th>Items</th>
-              <th>Payment</th>
-              <th>Total Amount</th>
-              <th class="action-col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let b of pendingBills">
-              <td>
-                <span class="hold-id-tag">{{ b.tempId }}</span>
-              </td>
-              <td class="time-cell">{{ b.createdAt }}</td>
-              <td>{{ b.customer_name || 'Walk-in' }}</td>
-              <td>{{ b.items.length }} {{ b.items.length === 1 ? 'item' : 'items' }}</td>
-              <td><span class="pay-badge">{{ b.payment_mode || 'Cash' }}</span></td>
-              <td class="amount-cell">₹{{ b.billAmount | number:'1.2-2' }}</td>
-              <td class="action-cell">
-                <button type="button" class="btn-resume-sm" (click)="resumeBill(b)" title="Resume this bill">
-                  Resume
-                </button>
-                <button type="button" class="btn-view-sm" (click)="viewPendingDetails(b, $event)" title="View items">
-                  View
-                </button>
-                <button type="button" class="btn-discard-sm" (click)="discardPendingBill(b, $event)"
-                  title="Discard hold bill">
-                  ✕
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="modal-footer">
-      <button type="button" class="btn-close-modal" (click)="closePendingModal()">Close</button>
-    </div>
-  </div>
-</div>
