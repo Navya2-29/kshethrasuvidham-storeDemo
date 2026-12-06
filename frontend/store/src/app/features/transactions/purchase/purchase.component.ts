@@ -15,6 +15,8 @@ import { CommonModule } from '@angular/common';
 import { PurchasePayload } from '../models/purchase.model';
 import { NumbersOnlyDirective } from '../../../shared/directives/numbers-only.directive';
 import { MatDialog } from '@angular/material/dialog';
+import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
+import { MatOptionModule } from '@angular/material/core';
 import { PurchaseListDialogComponent } from '../../../shared/components/purchase-list-dialog/purchase-list-dialog.component';
 import { PurchaseReturnListComponent } from '../purchase-return-list/purchase-return-list.component';
 import { SnackbarService } from '../../../core/services/ui/snackbar.service';
@@ -28,7 +30,7 @@ import { ActivatedRoute } from '@angular/router';
 @Component({
   selector: 'app-purchase',
   standalone: true,
-  imports: [ReactiveFormsModule, CommonModule, NumbersOnlyDirective],
+  imports: [ReactiveFormsModule, CommonModule, NumbersOnlyDirective, MatAutocompleteModule, MatOptionModule],
   templateUrl: './purchase.component.html',
   styleUrl: './purchase.component.css',
 })
@@ -99,6 +101,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
       order_no: [''],
       invoice_no: ['', Validators.required],
       supplier_code: [''],
+      supplier_name: [''],
       supplier_id: ['', Validators.required],
 
       invoice_date: [today, Validators.required],
@@ -453,7 +456,8 @@ export class PurchaseComponent implements OnInit, OnDestroy {
         this.form.patchValue({
           supplier_id: order.supplier_id,
           supplier_code: supplier ? supplier.supplier_code : this.form.value.supplier_code,
-        });
+          supplier_name: supplier ? supplier.supplier_name || '' : '',
+        }, { emitEvent: false });
 
         this.items.clear();
         this.rowProducts = [];
@@ -554,6 +558,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
 
   resetForm() {
     this.initForm();
+    this.filteredSuppliers = [...this.suppliers];
     this.items.clear();
     this.rowProducts = [];
     this.addItem();
@@ -664,25 +669,87 @@ export class PurchaseComponent implements OnInit, OnDestroy {
     );
     if (exactMatch) {
       this.form.patchValue(
-        { supplier_id: exactMatch.id },
+        {
+          supplier_id: exactMatch.id,
+          supplier_name: exactMatch.supplier_name || '',
+        },
         { emitEvent: false },
       );
       this.clearMismatchedRowProducts(exactMatch.id);
     }
   }
 
-  onSupplierSelectChange() {
+  onSupplierFocus(trigger: MatAutocompleteTrigger): void {
+    const term = String(this.form.get('supplier_name')?.value || '').trim().toLowerCase();
     const selectedId = this.form.get('supplier_id')?.value;
-    const supplier = this.suppliers.find((s) => s.id == selectedId);
-    if (supplier) {
-      this.form.patchValue(
-        { supplier_code: supplier.supplier_code || '' },
-        { emitEvent: false }
-      );
-    } else {
-      this.form.patchValue({ supplier_code: '' }, { emitEvent: false });
+    if (!term || selectedId) {
+      this.filteredSuppliers = [...this.suppliers];
     }
-    this.clearMismatchedRowProducts(selectedId);
+    trigger.openPanel();
+  }
+
+  onSupplierSearchInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement).value;
+    const term = raw.trim().toLowerCase();
+
+    if (!term) {
+      this.filteredSuppliers = [...this.suppliers];
+      this.form.patchValue({ supplier_id: '', supplier_code: '' }, { emitEvent: false });
+      return;
+    }
+
+    this.filteredSuppliers = this.suppliers.filter(
+      (s) =>
+        (s.supplier_name || '').toLowerCase().includes(term) ||
+        (s.supplier_code || '').toString().toLowerCase().includes(term),
+    );
+
+    const exact = this.suppliers.find(
+      (s) => (s.supplier_name || '').trim().toLowerCase() === term,
+    );
+    if (exact) {
+      this.form.patchValue(
+        {
+          supplier_id: exact.id,
+          supplier_code: exact.supplier_code || '',
+        },
+        { emitEvent: false },
+      );
+      this.clearMismatchedRowProducts(exact.id);
+    } else {
+      this.form.patchValue({ supplier_id: '', supplier_code: '' }, { emitEvent: false });
+    }
+  }
+
+  selectSupplier(supplier: any): void {
+    if (!supplier) return;
+    this.form.patchValue(
+      {
+        supplier_id: supplier.id,
+        supplier_code: supplier.supplier_code || '',
+        supplier_name: supplier.supplier_name || '',
+      },
+      { emitEvent: false },
+    );
+    this.filteredSuppliers = [...this.suppliers];
+    this.clearMismatchedRowProducts(supplier.id);
+  }
+
+  onSupplierEnter(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const currentId = this.form.get('supplier_id')?.value;
+    const term = String(this.form.get('supplier_name')?.value || '').trim().toLowerCase();
+
+    if (!currentId && term && this.filteredSuppliers.length > 0) {
+      const exact = this.filteredSuppliers.find(
+        (s) => (s.supplier_name || '').trim().toLowerCase() === term,
+      );
+      this.selectSupplier(exact || this.filteredSuppliers[0]);
+    }
+
+    this.focusElement('purchase_invoice_date');
   }
 
   canAddNewItem(): boolean {
@@ -760,6 +827,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
           invoice_no: res.header.invoice_no,
           supplier_id: res.header.supplier_id,
           supplier_code: supplier ? supplier.supplier_code || '' : '',
+          supplier_name: supplier ? supplier.supplier_name || '' : (res.header.supplier_name || ''),
 
           invoice_date: formatDate(res.header.invoice_date),
           receipt_date: formatDate(res.header.receipt_date),

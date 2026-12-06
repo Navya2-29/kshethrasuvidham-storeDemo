@@ -110,6 +110,62 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.supplier-autocomplete-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.supplier-autocomplete-wrap input {
+  width: 100%;
+  padding-right: 28px;
+}
+
+.supplier-dropdown-arrow {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.supplier-dropdown-arrow:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.sup-opt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.sup-opt-code {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.sup-opt-name {
+  color: #1e293b;
+  font-weight: 500;
+}
+
 .field-box input:focus,
 .field-box select:focus {
   border-color: #3b82f6;

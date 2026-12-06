@@ -21,18 +21,32 @@
         <div class="field-box">
           <label>Supplier Code</label>
           <input id="purchase_supplier_code" type="text" formControlName="supplier_code"
-            (keydown.enter)="onEnterMove($event, ['purchase_supplier_id'])" />
+            (keydown.enter)="onEnterMove($event, ['purchase_supplier_search'])" />
         </div>
 
         <div class="field-box supplier-field">
           <label>Supplier <span class="mandatory">*</span></label>
-          <select id="purchase_supplier_id" formControlName="supplier_id" (change)="onSupplierSelectChange()"
-            (keydown.enter)="onEnterMove($event, ['purchase_invoice_date'])">
-            <option value="">Select</option>
-            <option *ngFor="let s of filteredSuppliers" [value]="s.id">
-              {{ s.supplier_name }}
-            </option>
-          </select>
+          <div class="supplier-autocomplete-wrap">
+            <input id="purchase_supplier_search" type="text" formControlName="supplier_name"
+              placeholder="Type or select supplier..." autocomplete="off"
+              [matAutocomplete]="autoSupplier" #supTrigger="matAutocompleteTrigger"
+              (focus)="onSupplierFocus(supTrigger)"
+              (input)="onSupplierSearchInput($event)"
+              (keydown.enter)="onSupplierEnter($event)" />
+            <button type="button" class="supplier-dropdown-arrow" tabindex="-1"
+              (click)="supTrigger.openPanel(); focusElement('purchase_supplier_search')" title="Show suppliers">
+              ▾
+            </button>
+            <mat-autocomplete #autoSupplier="matAutocomplete" class="supplier-autocomplete-panel">
+              <mat-option *ngFor="let s of filteredSuppliers" [value]="s.supplier_name"
+                (onSelectionChange)="$event.isUserInput && selectSupplier(s)">
+                <div class="sup-opt-row">
+                  <span class="sup-opt-code" *ngIf="s.supplier_code">{{ s.supplier_code }}</span>
+                  <span class="sup-opt-name">{{ s.supplier_name }}</span>
+                </div>
+              </mat-option>
+            </mat-autocomplete>
+          </div>
         </div>
 
         <div class="field-box date-field">
