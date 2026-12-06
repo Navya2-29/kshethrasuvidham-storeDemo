@@ -41,8 +41,8 @@
       </button>
 
       <button type="button" class="header-btn btn-pending" (click)="openPendingModal()"
-        title="View and resume held bills (F7)">
-        <span class="btn-icon">📋</span> Pending Bills (F7)
+        title="View and resume held bills (F1)">
+        <span class="btn-icon">📋</span> Pending Bills (F1)
         <span class="pending-count-badge" *ngIf="pendingBills.length > 0">{{ pendingBills.length }}</span>
       </button>
 
@@ -169,7 +169,7 @@
       <div class="bill-summary-cell">
         <span class="bill-summary-label">NET BILL</span>
         <input class="bill-box number" [value]="billAmount | number:'1.2-2'" readonly title="Total Bill Amount" />
-        <span class="pay-balance-badge" *ngIf="payments.length > 1 || remainingPaymentAmount !== 0"
+        <span class="pay-balance-badge" *ngIf="isPartialPayment || remainingPaymentAmount !== 0"
           [class.is-balanced]="remainingPaymentAmount === 0" [class.is-remaining]="remainingPaymentAmount > 0"
           [class.is-excess]="remainingPaymentAmount < 0">
           {{ remainingPaymentAmount > 0
@@ -180,29 +180,25 @@
 
       <div class="payments-stack" formArrayName="payments">
         <div class="payment-entry-row" *ngFor="let pay of payments.controls; let pi = index" [formGroupName]="pi">
-          <select class="pay-mode-select" formControlName="payment_mode" (change)="onPaymentModeChange(pi)"
-            title="Payment Mode: F2 Cash, F3 UPI, F4 Card">
-            <option *ngFor="let mode of paymentModes" [value]="mode">
-              {{ mode }} ({{ mode === 'Cash' ? 'F2' : (mode === 'UPI' ? 'F3' : 'F4') }})
-            </option>
-          </select>
+          <div class="pay-mode-label"
+            [class.is-active]="(pay.get('amount')?.value || 0) > 0"
+            (click)="focusElement('pay_amt_' + pi)"
+            [title]="pi === 0 ? 'Cash Payment (Press F7 to select Cash & Print)' : 'UPI Payment (Press F11 to select UPI & Print)'">
+            {{ pay.get('payment_mode')?.value }} ({{ pi === 0 ? 'F7' : 'F11' }})
+          </div>
 
           <input type="number" [id]="'pay_amt_' + pi" formControlName="amount" class="pay-amount-input number"
             step="any" min="0" placeholder="0.00" (focus)="onPaymentAmountFocus(pi, $event)"
-            (input)="onPaymentAmountInput(pi)" title="Payment Amount" />
-
-          <button type="button" class="pay-add-btn" *ngIf="canAddPaymentRow && pi === payments.length - 1"
-            (click)="addPaymentRow(pi)" title="Add another payment mode with remaining amount">+</button>
-
-          <button type="button" class="pay-del-btn" *ngIf="payments.length > 1" (click)="removePaymentRow(pi)"
-            title="Remove this payment mode">×</button>
+            (input)="onPaymentAmountInput(pi)" (keydown.enter)="onPaymentAmountEnter(pi, $event)"
+            title="Payment Amount" />
         </div>
       </div>
 
       <button *ngIf="authState.hasPrivilege('txn_quick_sales', 'add')" type="button" class="save-btn save-wide"
-        [disabled]="!canSaveAndPrint" (click)="saveBill()" [title]="canSaveAndPrint ? 'Press Esc to Save & Print' : 'Complete full bill payment across payment modes to
-        Save & Print'">
-        Save & print (Esc)
+        [disabled]="!canSaveAndPrint" (click)="saveBill()" [title]="isPartialPayment
+          ? (canSaveAndPrint ? 'Press Esc to Save & Print' : 'Complete full bill payment across Cash and UPI to Save & Print')
+          : 'Press F7 for Cash & Print or F11 for UPI & Print'">
+        {{ isPartialPayment ? 'Save & print (Esc)' : 'Save & print (F7 Cash / F11 UPI)' }}
       </button>
     </div>
   </div>

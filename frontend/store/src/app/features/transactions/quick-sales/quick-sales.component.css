@@ -554,7 +554,7 @@ input[readonly] {
 }
 
 .payment-footer-row {
-  align-items: start;
+  align-items: center;
 }
 
 .bill-summary-cell {
@@ -562,7 +562,7 @@ input[readonly] {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 26px;
+  min-height: 28px;
 }
 
 .bill-summary-label {
@@ -610,25 +610,42 @@ input[readonly] {
   grid-column: 4 / span 4;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-height: 112px;
-  overflow-y: auto;
+  gap: 5px;
 }
 
 .payment-entry-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(95px, 1fr) 110px;
   align-items: center;
   gap: 6px;
 }
 
-.pay-mode-select {
-  flex: 1 1 115px;
-  min-width: 95px;
+.pay-mode-label {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.pay-mode-label.is-active {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e40af;
 }
 
 .pay-amount-input {
-  flex: 0 0 95px;
-  width: 95px !important;
+  width: 100% !important;
+  height: 28px;
   background: #fff !important;
   border-color: #94a3b8 !important;
   font-weight: 700;
@@ -639,58 +656,21 @@ input[readonly] {
   background: #eff6ff !important;
 }
 
-.pay-add-btn,
-.pay-del-btn {
-  flex: 0 0 26px;
-  width: 26px !important;
-  height: 26px;
-  min-height: 26px !important;
-  padding: 0 !important;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.pay-add-btn {
-  background: #dcfce7;
-  color: #15803d;
-  border: 1px solid #86efac;
-}
-
-.pay-add-btn:hover {
-  background: #bbf7d0;
-  border-color: #4ade80;
-}
-
-.pay-del-btn {
-  background: #fee2e2;
-  color: #b91c1c;
-  border: 1px solid #fca5a5;
-}
-
-.pay-del-btn:hover {
-  background: #fecaca;
-  border-color: #f87171;
-}
-
 .save-btn {
-  height: 26px;
-  min-height: 26px;
   background: #2563eb;
   color: #fff;
   border: none;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  padding: 0;
+  padding: 0 10px;
   cursor: pointer;
   width: 100%;
-  border-radius: 4px;
+  border-radius: 5px;
   transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.save-btn:hover:not(:disabled) {
+  background: #1d4ed8;
 }
 
 .save-btn:disabled {
@@ -702,7 +682,8 @@ input[readonly] {
 .save-wide {
   grid-column: 8 / span 2;
   align-self: stretch;
-  min-height: 26px;
+  height: 100%;
+  min-height: 61px;
 }
 
 .grid-row input[type="number"],
