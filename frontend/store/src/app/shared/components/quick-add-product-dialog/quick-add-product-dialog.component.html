@@ -1,0 +1,313 @@
+<div class="qap-dialog-container">
+
+  <!-- DIALOG HEADER -->
+  <div class="qap-dialog-header">
+    <div class="qap-header-left">
+      <div class="qap-header-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+      </div>
+      <div>
+        <h3 class="qap-dialog-title">Add New Product</h3>
+        <p class="qap-dialog-subtitle">Quickly add a product to Product Master for this purchase</p>
+      </div>
+    </div>
+
+    <button type="button" class="qap-btn-close" (click)="close()" title="Close" aria-label="Close popup">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- DIALOG FORM & BODY -->
+  <form [formGroup]="productForm" (ngSubmit)="saveProduct()" class="qap-form">
+    <div class="qap-dialog-body">
+      <div class="qap-form-grid">
+
+        <!-- 1. Pr. Code -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_product_code">
+            Pr. Code<span class="qap-required">*</span>
+          </label>
+          <input type="text" id="qap_product_code" class="qap-input" formControlName="product_code"
+            placeholder="Auto generated" [readonly]="true" />
+          <div class="qap-error-msg" *ngIf="f['product_code'].touched && f['product_code'].hasError('required')">
+            Product Code is required
+          </div>
+        </div>
+
+        <!-- 2. Product Name -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_product_name">
+            Product Name<span class="qap-required">*</span>
+          </label>
+          <input type="text" id="qap_product_name" class="qap-input" formControlName="product_name"
+            placeholder="Enter product name" />
+          <div class="qap-error-msg" *ngIf="f['product_name'].touched && f['product_name'].hasError('required')">
+            Product Name is required
+          </div>
+        </div>
+
+        <!-- 3. Prod Name (Mal) -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_product_nameml">
+            Prod Name(Mal)<span class="qap-required">*</span>
+          </label>
+          <input type="text" id="qap_product_nameml" class="qap-input" formControlName="product_nameml"
+            placeholder="Enter product name (Mal)" />
+          <div class="qap-error-msg" *ngIf="f['product_nameml'].touched && f['product_nameml'].hasError('required')">
+            Product Name(Mal) is required
+          </div>
+        </div>
+
+        <!-- 4. Unit -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_unit">
+            Unit<span class="qap-required">*</span>
+          </label>
+          <select id="qap_unit" class="qap-select" formControlName="unit">
+            <option value="">Select</option>
+            <option value="Nos">Nos</option>
+            <option value="Ltr">Ltr</option>
+            <option value="Bdl">kg</option>
+            <option value="others">Others</option>
+          </select>
+          <div class="qap-error-msg" *ngIf="f['unit'].touched && f['unit'].hasError('required')">
+            Unit Name is required
+          </div>
+        </div>
+
+        <!-- 5. Category -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_category">
+            Category<span class="qap-required">*</span>
+          </label>
+          <select id="qap_category" class="qap-select" formControlName="category">
+            <option value="">Select</option>
+            <option *ngFor="let cat of categories" [value]="cat.id">
+              {{ cat.category_name }}
+            </option>
+          </select>
+          <div class="qap-error-msg" *ngIf="f['category'].touched && f['category'].hasError('required')">
+            Category is required
+          </div>
+        </div>
+
+        <!-- 6. Supplier -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_supplier_id">Supplier</label>
+          <select id="qap_supplier_id" class="qap-select" formControlName="supplier_id">
+            <option [ngValue]="null">Default Supplier</option>
+            <option *ngFor="let sup of suppliers" [ngValue]="sup.id">
+              {{ sup.supplier_name }}
+            </option>
+          </select>
+        </div>
+
+        <!-- 7. HSN Code -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_hsn_code">Hsn code</label>
+          <input type="text" id="qap_hsn_code" class="qap-input" formControlName="hsn_code"
+            placeholder="Enter HSN code" />
+        </div>
+
+        <!-- 8. Cost Amount -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_cost_price">
+            Cost Amount<span class="qap-required">*</span>
+          </label>
+          <input type="text" id="qap_cost_price" class="qap-input" formControlName="cost_price"
+            placeholder="Enter cost amount" appNumbersOnly />
+          <div class="qap-error-msg" *ngIf="f['cost_price'].touched && f['cost_price'].hasError('required')">
+            Cost price is required
+          </div>
+        </div>
+
+        <!-- 9. MRP -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_mrp">
+            MRP<span class="qap-required">*</span>
+          </label>
+          <input type="text" id="qap_mrp" class="qap-input" formControlName="mrp"
+            placeholder="Enter mrp" appNumbersOnly />
+          <div class="qap-error-msg" *ngIf="f['mrp'].touched && f['mrp'].hasError('required')">
+            MRP is required
+          </div>
+        </div>
+
+        <!-- 10. Selling Price -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_selling_price">
+            Selling Price<span class="qap-required">*</span>
+          </label>
+          <input type="text" id="qap_selling_price" class="qap-input" formControlName="selling_price"
+            placeholder="Enter selling price" appNumbersOnly />
+          <div class="qap-error-msg" *ngIf="f['selling_price'].touched && f['selling_price'].hasError('required')">
+            Selling price is required
+          </div>
+        </div>
+
+        <!-- 11. Gst% -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_gst_percent">Gst%</label>
+          <input type="text" id="qap_gst_percent" class="qap-input" formControlName="gst_percent"
+            placeholder="0" appNumbersOnly />
+          <div class="qap-error-msg"
+            *ngIf="f['gst_percent'].touched && (f['gst_percent'].hasError('min') || f['gst_percent'].hasError('max'))">
+            GST % must be between 0 and 100
+          </div>
+        </div>
+
+        <!-- 12. Min. Qty -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_min_qty">Min. Qty</label>
+          <input type="text" id="qap_min_qty" class="qap-input" formControlName="min_qty"
+            placeholder="0" appNumbersOnly />
+        </div>
+
+        <!-- 13. Max. Qty -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_max_qty">Max. Qty</label>
+          <input type="text" id="qap_max_qty" class="qap-input" formControlName="max_qty"
+            placeholder="0" appNumbersOnly />
+          <div class="qap-error-msg" *ngIf="productForm.errors?.['minQtyGreaterThanMax']">
+            Min. Qty cannot be greater than Max. Qty
+          </div>
+        </div>
+
+        <!-- 14. Sale -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_sale_item">
+            Sale<span class="qap-required">*</span>
+          </label>
+          <select id="qap_sale_item" class="qap-select" formControlName="sale_item">
+            <option value="">Select</option>
+            <option value="Y">Yes</option>
+            <option value="N">No</option>
+          </select>
+          <div class="qap-error-msg" *ngIf="f['sale_item'].touched && f['sale_item'].hasError('required')">
+            Sale item is required
+          </div>
+        </div>
+
+        <!-- 15. Price Change -->
+        <div class="qap-form-group qap-col-span-2">
+          <label class="qap-label" for="qap_is_price_editable">Price Change</label>
+          <div class="qap-toggle-row">
+            <label class="qap-switch-toggle" title="Allow rate change in sales">
+              <input type="checkbox" id="qap_is_price_editable" formControlName="is_price_editable" />
+              <span class="qap-slider"></span>
+            </label>
+            <span class="qap-toggle-status" [class.active]="f['is_price_editable'].value">
+              {{ f['is_price_editable'].value ? 'Editable in Sales' : 'Fixed in Sales' }}
+            </span>
+            <small class="qap-helper-text">(Allow cashier to edit rate during sales)</small>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- BOOKSTORE AUTHORS & PUBLISHERS -->
+      <ng-container *ngIf="isBookstore">
+        <div class="qap-bookstore-divider">
+          <span class="qap-divider-label">Bookstore Information</span>
+        </div>
+
+        <div class="qap-bookstore-grid">
+          <!-- Author -->
+          <div class="qap-form-group">
+            <label class="qap-label">
+              Author<span class="qap-required">*</span>
+            </label>
+            <div class="qap-inline-picker-row">
+              <select class="qap-select" [(ngModel)]="pickedAuthorId" [ngModelOptions]="{ standalone: true }">
+                <option [ngValue]="null">Select Author</option>
+                <option *ngFor="let a of authors" [ngValue]="a.id">
+                  {{ a.author_name }}
+                </option>
+              </select>
+              <button type="button" class="qap-btn-picker-add" (click)="addAuthor()" title="Add Author">
+                +
+              </button>
+            </div>
+            <div class="qap-selected-chips" *ngIf="selectedAuthors.length">
+              <span class="qap-chip qap-chip-author" *ngFor="let a of selectedAuthors">
+                {{ a.author_name }}
+                <button type="button" class="qap-chip-remove" (click)="removeAuthor(a.id)" title="Remove">×</button>
+              </span>
+            </div>
+            <div class="qap-error-msg" *ngIf="f['author_ids'].touched && f['author_ids'].hasError('required')">
+              At least one author is required
+            </div>
+          </div>
+
+          <!-- Publisher -->
+          <div class="qap-form-group">
+            <label class="qap-label">
+              Publisher<span class="qap-required">*</span>
+            </label>
+            <div class="qap-inline-picker-row">
+              <select class="qap-select" [(ngModel)]="pickedPublisherId" [ngModelOptions]="{ standalone: true }">
+                <option [ngValue]="null">Select Publisher</option>
+                <option *ngFor="let p of publishers" [ngValue]="p.id">
+                  {{ p.publisher_name }}
+                </option>
+              </select>
+              <button type="button" class="qap-btn-picker-add" (click)="addPublisher()" title="Add Publisher">
+                +
+              </button>
+            </div>
+            <div class="qap-selected-chips" *ngIf="selectedPublishers.length">
+              <span class="qap-chip qap-chip-publisher" *ngFor="let p of selectedPublishers">
+                {{ p.publisher_name }}
+                <button type="button" class="qap-chip-remove" (click)="removePublisher(p.id)" title="Remove">×</button>
+              </span>
+            </div>
+            <div class="qap-error-msg" *ngIf="f['publisher_ids'].touched && f['publisher_ids'].hasError('required')">
+              At least one publisher is required
+            </div>
+          </div>
+        </div>
+      </ng-container>
+
+      <!-- PRICE HIERARCHY VALIDATION BOX -->
+      <div class="qap-price-validation-box"
+        *ngIf="pricesTouched() && (productForm.errors?.['costNotLessThanSelling'] || productForm.errors?.['costNotLessThanMrp'] || productForm.errors?.['sellingNotLessThanMrp'])">
+        <div class="qap-error-msg" *ngIf="productForm.errors?.['costNotLessThanSelling']">
+          Cost Price must be less than Selling Price
+        </div>
+        <div class="qap-error-msg" *ngIf="productForm.errors?.['costNotLessThanMrp']">
+          Cost Price must be less than MRP
+        </div>
+        <div class="qap-error-msg" *ngIf="productForm.errors?.['sellingNotLessThanMrp']">
+          Selling Price must be less than MRP
+        </div>
+      </div>
+    </div>
+
+    <!-- DIALOG FOOTER -->
+    <div class="qap-dialog-footer">
+      <button type="button" class="qap-btn-cancel" (click)="close()" [disabled]="saving">
+        Cancel
+      </button>
+      <button type="submit" class="qap-btn-save" [disabled]="saving">
+        <svg *ngIf="!saving" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+          <polyline points="17 21 17 13 7 13 7 21"></polyline>
+          <polyline points="7 3 7 8 15 8"></polyline>
+        </svg>
+        <span>{{ saving ? 'Saving...' : 'Save' }}</span>
+      </button>
+    </div>
+  </form>
+
+</div>

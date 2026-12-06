@@ -6,11 +6,11 @@
     <!-- ================= CARD 1: HEADER INFO ================= -->
     <div class="card header-card">
       <div class="header-fields-row">
-        <div class="field-box">
+        <!-- <div class="field-box">
           <label>Order No</label>
           <input id="purchase_order_no" type="text" formControlName="order_no" placeholder="Type to autofill"
             (keydown.enter)="onEnterMove($event, ['purchase_invoice_no'])" />
-        </div>
+        </div> -->
 
         <div class="field-box">
           <label>Invoice No <span class="mandatory">*</span></label>
@@ -28,11 +28,9 @@
           <label>Supplier <span class="mandatory">*</span></label>
           <div class="supplier-autocomplete-wrap">
             <input id="purchase_supplier_search" type="text" formControlName="supplier_name"
-              placeholder="Type or select supplier..." autocomplete="off"
-              [matAutocomplete]="autoSupplier" #supTrigger="matAutocompleteTrigger"
-              (focus)="onSupplierFocus(supTrigger)"
-              (input)="onSupplierSearchInput($event)"
-              (keydown.enter)="onSupplierEnter($event)" />
+              placeholder="Type or select supplier..." autocomplete="off" [matAutocomplete]="autoSupplier"
+              #supTrigger="matAutocompleteTrigger" (focus)="onSupplierFocus(supTrigger)"
+              (input)="onSupplierSearchInput($event)" (keydown.enter)="onSupplierEnter($event)" />
             <button type="button" class="supplier-dropdown-arrow" tabindex="-1"
               (click)="supTrigger.openPanel(); focusElement('purchase_supplier_search')" title="Show suppliers">
               ▾
@@ -70,6 +68,13 @@
 
     <!-- ================= CARD 2: ITEMS TABLE ================= -->
     <div class="card items-card">
+      <div class="items-toolbar">
+        <span class="items-toolbar-title">Purchase Items</span>
+        <button *ngIf="authState.hasPrivilege('master_product', 'add')" type="button" class="btn-quick-add-product"
+          (click)="openQuickAddProduct()" title="Add new product to Product Master">
+          + Add New Product
+        </button>
+      </div>
       <div class="table-scroll-container">
         <!-- Table Header -->
         <div class="grid-head" [class.bookstore]="isBookstore">
@@ -97,14 +102,20 @@
             <div class="row-no">{{ i + 1 }}</div>
 
             <div class="product-cell">
-              <select [id]="'purchase_prod_' + i" formControlName="product_id" (change)="onProductChange(i)"
-                (keydown.enter)="onProductEnter(i, $event)">
-                <option value="">Select Product</option>
-                <option *ngFor="let p of getProductsForRow(i)" [value]="p.id"
-                  [style.color]="isLowStock(p) ? '#dc2626' : null">
-                  {{ isLowStock(p) ? '⚠ ' : '' }}{{ p.product_code }} - {{ p.product_name }}
-                </option>
-              </select>
+              <div class="product-select-row">
+                <select [id]="'purchase_prod_' + i" formControlName="product_id" (change)="onProductChange(i)"
+                  (keydown.enter)="onProductEnter(i, $event)">
+                  <option value="">Select Product</option>
+                  <option *ngFor="let p of getProductsForRow(i)" [value]="p.id"
+                    [style.color]="isLowStock(p) ? '#dc2626' : null">
+                    {{ isLowStock(p) ? '⚠ ' : '' }}{{ p.product_code }} - {{ p.product_name }}
+                  </option>
+                </select>
+                <button *ngIf="authState.hasPrivilege('master_product', 'add')" type="button"
+                  class="btn-inline-add-prod" (click)="openQuickAddProduct(i)" title="Quick Add New Product">
+                  +
+                </button>
+              </div>
               <div class="row-hint" *ngIf="stockHint(i) as hint">{{ hint }}</div>
               <div class="row-warning" *ngIf="minQtyWarning(i) as w" [title]="w">⚠ Below Min</div>
               <div class="row-warning" *ngIf="maxQtyWarning(i) as w" [title]="w">⚠ At/Above Max</div>

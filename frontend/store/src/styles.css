@@ -37,3 +37,15 @@ select.ng-invalid.ng-dirty {
   border: 1px solid red !important;
   outline: none;
 }
+
+/* Ensure Angular Material overlays (dialogs, autocompletes, selects, snackbars)
+   always stack above fixed sidebar (1001) and header (1000 / 1050). */
+.cdk-overlay-container {
+  z-index: 2000 !important;
+}
+
+.quick-add-product-dialog-panel .mat-mdc-dialog-surface {
+  padding: 0 !important;
+  border-radius: 14px !important;
+  overflow: hidden !important;
+}

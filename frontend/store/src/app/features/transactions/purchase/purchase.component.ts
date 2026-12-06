@@ -19,6 +19,10 @@ import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material
 import { MatOptionModule } from '@angular/material/core';
 import { PurchaseListDialogComponent } from '../../../shared/components/purchase-list-dialog/purchase-list-dialog.component';
 import { PurchaseReturnListComponent } from '../purchase-return-list/purchase-return-list.component';
+import {
+  QuickAddProductDialogComponent,
+  QuickAddProductDialogResult,
+} from '../../../shared/components/quick-add-product-dialog/quick-add-product-dialog.component';
 import { SnackbarService } from '../../../core/services/ui/snackbar.service';
 import { SettingstoreService } from '../../../core/services/setting/settingstore.service';
 import { StoreContextService } from '../../../core/services/store-context/store-context.service';
@@ -51,6 +55,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
   rowProducts: (Product | null)[] = [];
 
   private destroy$ = new Subject<void>();
+  private lastDialogClosedAt = 0;
 
   constructor(
     private fb: FormBuilder,
@@ -229,6 +234,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
   onGlobalKeyDown(event: KeyboardEvent): void {
     if (event.key !== 'Escape') return;
     if (this.dialog.openDialogs.length > 0) return;
+    if (Date.now() - this.lastDialogClosedAt < 150) return;
 
     const canSave = this.isEditMode
       ? this.authState.hasPrivilege('txn_purchase', 'edit')
@@ -804,6 +810,73 @@ export class PurchaseComponent implements OnInit, OnDestroy {
       maxWidth: '96vw',
       maxHeight: '90vh',
       data: { isDialog: true },
+    });
+  }
+
+  openQuickAddProduct(rowIndex?: number): void {
+    if (!this.authState.hasPrivilege('master_product', 'add')) return;
+
+    const currentSupplierId = this.form.get('supplier_id')?.value;
+    const dialogRef = this.dialog.open(QuickAddProductDialogComponent, {
+      width: '880px',
+      maxWidth: '94vw',
+      maxHeight: '90vh',
+      panelClass: 'quick-add-product-dialog-panel',
+      autoFocus: '#qap_product_name',
+      data: {
+        supplierId: currentSupplierId ? Number(currentSupplierId) : null,
+        suppliers: this.suppliers,
+        products: this.products,
+      },
+    });
+
+    dialogRef.afterClosed().subscribe((result: QuickAddProductDialogResult | null | undefined) => {
+      this.lastDialogClosedAt = Date.now();
+      if (!result?.saved) return;
+
+      this.purchaseService
+        .getProducts()
+        .pipe(takeUntil(this.destroy$))
+        .subscribe({
+          next: (products) => {
+            this.products = products;
+
+            const newProd =
+              products.find((p) => result.productId && p.id === result.productId) ||
+              products.find((p) => result.productCode && p.product_code === result.productCode);
+
+            if (!newProd) return;
+
+            const activeSupplierId = this.form.get('supplier_id')?.value;
+            const matchesActiveSupplier =
+              !activeSupplierId || Number(newProd.supplier_id) === Number(activeSupplierId);
+
+            if (!matchesActiveSupplier) {
+              this.notification.warning(
+                `Product "${newProd.product_name}" was added under a different supplier. Clear or switch supplier to select it here.`,
+              );
+              return;
+            }
+
+            let targetIdx =
+              rowIndex !== undefined && rowIndex >= 0 && rowIndex < this.items.length
+                ? rowIndex
+                : this.items.controls.findIndex((c) => !c.get('product_id')?.value);
+
+            if (targetIdx === -1) {
+              this.items.push(this.createItem());
+              this.rowProducts.push(null);
+              targetIdx = this.items.length - 1;
+            }
+
+            this.items.at(targetIdx).patchValue({ product_id: newProd.id }, { emitEvent: false });
+            this.onProductChange(targetIdx);
+            this.focusElement(`purchase_qty_${targetIdx}`);
+          },
+          error: (err) => {
+            console.error('Failed to reload products after quick add', err);
+          },
+        });
     });
   }
 

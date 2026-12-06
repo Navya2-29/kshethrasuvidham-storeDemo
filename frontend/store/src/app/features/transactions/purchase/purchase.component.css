@@ -185,6 +185,41 @@
   padding: 14px 18px;
 }
 
+.items-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 10px;
+}
+
+.items-toolbar-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.btn-quick-add-product {
+  height: 30px;
+  padding: 0 12px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-quick-add-product:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
 .table-scroll-container {
   overflow-x: auto;
   width: 100%;
@@ -247,6 +282,41 @@
 
 .product-cell {
   position: relative;
+}
+
+.product-select-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.product-select-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-inline-add-prod {
+  width: 30px;
+  min-width: 30px;
+  height: 32px;
+  background: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.btn-inline-add-prod:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
 }
 
 .grid-row select,
