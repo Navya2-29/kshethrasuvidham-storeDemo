@@ -12,6 +12,8 @@ router.get(
   productController.getAllProducts
 );
 
+router.get('/next-code', verifyAccessToken, productController.getNextProductCode);
+
 // productbycode
 router.get('/by-code/:code',verifyAccessToken,productController.productByCode);
 

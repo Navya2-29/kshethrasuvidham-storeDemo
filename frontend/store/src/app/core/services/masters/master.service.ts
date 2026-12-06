@@ -76,6 +76,12 @@ export class MasterService {
     return this.http.get<Supplier[]>(`${this.API}/suppliers`);
   }
 
+  getNextSupplierCode(): Observable<{ next_code: string }> {
+    return this.http.get<{ next_code: string }>(`${this.API}/suppliers/next-code`, {
+      headers: { 'skip-error-notification': 'true' },
+    });
+  }
+
   addSupplier(data: Supplier) {
     return this.http.post(`${this.API}/suppliers`, data);
   }
@@ -91,6 +97,12 @@ export class MasterService {
   // ================= PRODUCT =================
   getProducts(): Observable<Product[]> {
     return this.http.get<Product[]>(`${this.API}/products`);
+  }
+
+  getNextProductCode(): Observable<{ next_code: string }> {
+    return this.http.get<{ next_code: string }>(`${this.API}/products/next-code`, {
+      headers: { 'skip-error-notification': 'true' },
+    });
   }
 
   getProductsReport(): Observable<Product[]> {
@@ -115,6 +127,12 @@ export class MasterService {
   // ================= DEPARTMENT =================
   getDepartments(): Observable<Department[]> {
     return this.http.get<Department[]>(`${this.API}/departments`);
+  }
+
+  getNextDepartmentCode(): Observable<{ next_code: string }> {
+    return this.http.get<{ next_code: string }>(`${this.API}/departments/next-code`, {
+      headers: { 'skip-error-notification': 'true' },
+    });
   }
 
   addDepartment(data: Department): Observable<any> {
@@ -161,6 +179,12 @@ export class MasterService {
 
   getCategories() {
     return this.http.get<Category[]>(`${this.API}/categories`);
+  }
+
+  getNextCategoryCode(): Observable<{ next_code: string }> {
+    return this.http.get<{ next_code: string }>(`${this.API}/categories/next-code`, {
+      headers: { 'skip-error-notification': 'true' },
+    });
   }
 
   addCategory(data: Category) {

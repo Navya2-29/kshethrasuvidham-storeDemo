@@ -333,14 +333,28 @@ async function freeInactiveProduct(connOrDb, productId) {
   }
 }
 
+const { getNextSequentialCode } = require("../utils/codeGenerator.util");
+
+// GET next sequential product code (starts at 1)
+exports.getNextProductCode = async (req, res) => {
+  try {
+    const next_code = await getNextSequentialCode(db, "products", "product_code", { activeOnly: false });
+    res.json({ next_code });
+  } catch (err) {
+    console.error("NEXT PRODUCT CODE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
 // CREATE product
 exports.createProduct = async (req, res) => {
   try {
     const bookstore = await isBookstore();
-    const product_code = (req.body.product_code || "").trim();
+    let product_code = (req.body.product_code || "").trim();
+    if (!product_code) {
+      product_code = await getNextSequentialCode(db, "products", "product_code", { activeOnly: false });
+    }
     const { errors, values } = validateProductInput(req.body, bookstore);
-
-    if (!product_code) errors.unshift("Product code is required");
 
     if (errors.length) {
       return res.status(400).json({ message: errors.join(" | "), errors });

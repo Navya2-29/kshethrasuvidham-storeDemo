@@ -5,6 +5,7 @@ const { verifyAccessToken } = require('../middlewares/auth.middleware');
 const { checkPrivilege } = require('../middlewares/role.middleware');
 // List all suppliers - any logged-in user
 router.get('/', verifyAccessToken, supplierController.getAllSuppliers);
+router.get('/next-code', verifyAccessToken, supplierController.getNextSupplierCode);
 
 // Add new supplier
 router.post(

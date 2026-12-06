@@ -1,4 +1,16 @@
 const db = require('../config/db.config');
+const { getNextSequentialCode } = require('../utils/codeGenerator.util');
+
+// GET next sequential department code (starts at 1)
+exports.getNextDepartmentCode = async (req, res) => {
+  try {
+    const next_code = await getNextSequentialCode(db, 'departments', 'dept_code', { activeOnly: false });
+    res.json({ next_code });
+  } catch (err) {
+    console.error('NEXT DEPARTMENT CODE ERROR:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
 
 // GET all departments
 exports.getAllDepartments = async (req, res) => {
@@ -20,20 +32,24 @@ exports.getAllDepartments = async (req, res) => {
 exports.createDepartment = async (req, res) => {
   try {
     const { dept_code, dept_name,dept_nameml } = req.body;
+    let cleanCode = dept_code !== undefined && dept_code !== null ? String(dept_code).trim() : '';
+    if (!cleanCode) {
+      cleanCode = await getNextSequentialCode(db, 'departments', 'dept_code', { activeOnly: false });
+    }
 
-    if (!dept_code || !dept_name || !dept_nameml) {
+    if (!dept_name || !dept_nameml) {
       return res.status(400).json({ message: 'Required fields missing' });
     }
 
     const [result] = await db.query(
       `INSERT INTO departments (dept_code, dept_name,dept_nameml)
        VALUES (?, ?, ?)`,
-      [dept_code, dept_name, dept_nameml]
+      [cleanCode, dept_name, dept_nameml]
     );
 
     res.status(201).json({
       id: result.insertId,
-      dept_code,
+      dept_code: cleanCode,
       dept_name,
       dept_nameml,
       

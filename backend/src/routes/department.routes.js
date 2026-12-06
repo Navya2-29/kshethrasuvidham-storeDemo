@@ -12,6 +12,8 @@ router.get(
   departmentController.getAllDepartments
 );
 
+router.get('/next-code', verifyAccessToken, departmentController.getNextDepartmentCode);
+
 // Create department (Admin)
 router.post(
   '/',

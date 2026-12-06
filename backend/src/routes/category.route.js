@@ -13,6 +13,8 @@ router.get(
   categoryController.getAllCategories
 );
 
+router.get('/next-code', verifyAccessToken, categoryController.getNextCategoryCode);
+
 // CREATE category
 router.post(
   '/',

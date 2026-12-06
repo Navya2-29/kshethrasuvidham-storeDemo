@@ -1,4 +1,5 @@
 const db = require('../config/db.config');
+const { getNextSequentialCode } = require('../utils/codeGenerator.util');
 
 let schemaReadyPromise = null;
 
@@ -59,18 +60,34 @@ exports.getAllCategories = async (req, res) => {
   }
 };
 
+// NEXT CODE (starts at 1)
+exports.getNextCategoryCode = async (req, res) => {
+  try {
+    await ensureCategorySchema();
+    const next_code = await getNextSequentialCode(db, 'categories', 'category_code', { activeOnly: false });
+    res.json({ next_code });
+  } catch (err) {
+    console.error('NEXT CATEGORY CODE ERROR:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 // CREATE
 exports.createCategory = async (req, res) => {
   try {
     await ensureCategorySchema();
     const { category_code, category_name, category_nameml } = req.body;
-    const cleanCode = category_code !== undefined && category_code !== null ? String(category_code).trim() : '';
+    let cleanCode = category_code !== undefined && category_code !== null ? String(category_code).trim() : '';
     const cleanName = category_name !== undefined && category_name !== null ? String(category_name).trim() : '';
     const cleanNameMl = category_nameml !== undefined && category_nameml !== null && String(category_nameml).trim() !== ''
       ? String(category_nameml).trim()
       : null;
 
-    if (!cleanCode || !cleanName) {
+    if (!cleanCode) {
+      cleanCode = await getNextSequentialCode(db, 'categories', 'category_code', { activeOnly: false });
+    }
+
+    if (!cleanName) {
       return res.status(400).json({ message: 'Required fields missing' });
     }
 

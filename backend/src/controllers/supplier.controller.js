@@ -1,4 +1,5 @@
 const db = require("../config/db.config");
+const { getNextSequentialCode } = require("../utils/codeGenerator.util");
 
 let schemaReadyPromise = null;
 
@@ -147,6 +148,18 @@ const getAllSuppliers = async (req, res) => {
     });
   }
 };
+// GET next sequential supplier code (starts at 1)
+const getNextSupplierCode = async (req, res) => {
+  try {
+    await ensureSupplierSchema();
+    const next_code = await getNextSequentialCode(db, "suppliers", "supplier_code", { activeOnly: true });
+    res.json({ next_code });
+  } catch (err) {
+    console.error("NEXT SUPPLIER CODE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
 // CREATE new supplier
 const createSupplier = async (req, res) => {
   console.log(req.body)
@@ -165,10 +178,10 @@ const createSupplier = async (req, res) => {
       gst_number,
     } = req.body;
 
-    const cleanCode = supplier_code !== undefined && supplier_code !== null ? String(supplier_code).trim() : "";
+    let cleanCode = supplier_code !== undefined && supplier_code !== null ? String(supplier_code).trim() : "";
     const cleanName = supplier_name !== undefined && supplier_name !== null ? String(supplier_name).trim() : "";
     if (!cleanCode) {
-      return res.status(400).json({ message: "Supplier code is required" });
+      cleanCode = await getNextSequentialCode(db, "suppliers", "supplier_code", { activeOnly: true });
     }
     if (!cleanName) {
       return res.status(400).json({ message: "Supplier name is required" });
@@ -327,6 +340,7 @@ const deleteSupplier = async (req, res) => {
 
 module.exports = {
   getAllSuppliers,
+  getNextSupplierCode,
   createSupplier,
   updateSupplier,
   deleteSupplier,
