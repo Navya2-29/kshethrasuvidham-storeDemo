@@ -28,6 +28,7 @@ import { AuthStateService } from '../../../core/services/auth/auth-state.service
 import { HasPrivilegeDirective } from '../../../shared/directives/has-privilege.directive';
 import { ProductStockViewDialogComponent } from '../../../shared/components/product-stock-view-dialog/product-stock-view-dialog.component';
 import { RecordDamageDialogComponent } from '../../../shared/components/record-damage-dialog/record-damage-dialog.component';
+import { getNextNumericCode } from '../../../core/utils/code.util';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
@@ -54,8 +55,7 @@ import * as XLSX from 'xlsx';
   styleUrl: './productmaster.component.css',
   encapsulation: ViewEncapsulation.None,
 })
-export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
-{
+export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy {
   /* ===================================================
      TABLE
   =================================================== */
@@ -262,6 +262,9 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
           this.publishers = res.publishers;
 
           this.dataSource.data = [...this.products];
+          if (!this.editMode) {
+            this.setNextProductCode();
+          }
           this.cdr.markForCheck();
           console.log('productlist', this.products);
         },
@@ -402,6 +405,9 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
         next: (res: Product[]) => {
           this.products = this.sortProductsByCode(this.mergePriceEditable(res));
           this.dataSource.data = this.products;
+          if (!this.editMode) {
+            this.setNextProductCode();
+          }
           console.log('productlist', this.products);
         },
         error: (err) => console.error(err),
@@ -502,6 +508,29 @@ export class ProductmasterComponent implements  OnInit, AfterViewInit, OnDestroy
     this.editId = undefined;
 
     this.productForm.get('product_code')?.enable();
+    this.setNextProductCode();
+  }
+
+  private setNextProductCode(): void {
+    const fallback = getNextNumericCode(this.products, 'product_code');
+    if (!this.editMode) {
+      this.productForm.patchValue({ product_code: fallback });
+    }
+    this.masterService
+      .getNextProductCode()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          if (!this.editMode && res?.next_code) {
+            this.productForm.patchValue({ product_code: res.next_code });
+          }
+        },
+        error: () => {
+          if (!this.editMode) {
+            this.productForm.patchValue({ product_code: fallback });
+          }
+        },
+      });
   }
 
   /* ===================================================

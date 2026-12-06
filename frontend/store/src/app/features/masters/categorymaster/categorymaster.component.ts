@@ -22,6 +22,7 @@ import { DynamicTableComponent } from '../../../shared/components/dynamic-table/
 import { MasterLayoutComponent } from '../master-layout/master-layout.component';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
 import { HasPrivilegeDirective } from '../../../shared/directives/has-privilege.directive';
+import { getNextNumericCode } from '../../../core/utils/code.util';
 
 @Component({
   selector: 'app-categorymaster',
@@ -53,6 +54,26 @@ export class CategorymasterComponent implements OnInit {
   ngOnInit() {
     this.buildForm();
     this.loadCategories();
+    this.setNextCategoryCode();
+  }
+
+  private setNextCategoryCode(): void {
+    const fallback = getNextNumericCode(this.categories, 'category_code');
+    if (!this.editMode) {
+      this.form.patchValue({ category_code: fallback });
+    }
+    this.service.getNextCategoryCode().subscribe({
+      next: (res) => {
+        if (!this.editMode && res?.next_code) {
+          this.form.patchValue({ category_code: res.next_code });
+        }
+      },
+      error: () => {
+        if (!this.editMode) {
+          this.form.patchValue({ category_code: fallback });
+        }
+      },
+    });
   }
 
   buildForm() {
@@ -70,6 +91,9 @@ export class CategorymasterComponent implements OnInit {
   loadCategories() {
     this.service.getCategories().subscribe((res) => {
       this.categories = res;
+      if (!this.editMode) {
+        this.setNextCategoryCode();
+      }
     });
   }
 
@@ -111,5 +135,6 @@ export class CategorymasterComponent implements OnInit {
     this.form.reset();
     this.editMode = false;
     this.editId = null;
+    this.setNextCategoryCode();
   }
 }

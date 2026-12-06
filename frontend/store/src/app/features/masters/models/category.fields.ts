@@ -7,7 +7,7 @@ export const CATEGORY_FIELDS: FieldConfig[] = [
     type: 'text',
     required: true,
     width: '120px',
-    disabled: (editMode) => editMode,
+    disabled: () => true,
     errors: {
       required: 'Code is required'
     }

@@ -34,7 +34,7 @@
               Pr. Code<span class="required">*</span>
             </label>
             <input type="text" id="product_code" class="form-input" formControlName="product_code"
-              placeholder="Enter product code" [readonly]="editMode" />
+              placeholder="Auto generated" [readonly]="true" />
             <div class="error-msg" *ngIf="f['product_code'].touched && f['product_code'].hasError('required')">
               Product Code is required
             </div>

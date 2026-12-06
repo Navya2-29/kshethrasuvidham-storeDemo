@@ -7,7 +7,7 @@ export const SUPPLIER_FIELDS: FieldConfig[] = [
     type: 'text',
     required: true,
     width: '90px',
-    disabled: (editMode) => editMode,
+    disabled: () => true,
     errors: {
       required: 'Supplier Code is required'
     }

@@ -15,6 +15,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Department } from '../models/department.model';
 import { MasterService } from '../../../core/services/masters/master.service';
+import { getNextNumericCode } from '../../../core/utils/code.util';
 @Component({
   selector: 'app-departmentmaster',
   standalone: true,
@@ -55,6 +56,7 @@ export class DepartmentmasterComponent {
   ngOnInit(): void {
     this.createForm();
     this.loadDepartments();
+    this.setNextDepartmentCode();
   }
   
   ngAfterViewInit() {
@@ -70,9 +72,31 @@ export class DepartmentmasterComponent {
       next: (res: Department[]) => {
         this.departments = res;
         this.dataSource.data = this.departments;
+        if (!this.editMode) {
+          this.setNextDepartmentCode();
+        }
       },
       error: (err) => {
         console.error('Error loading departments', err);
+      },
+    });
+  }
+
+  private setNextDepartmentCode(): void {
+    const fallback = getNextNumericCode(this.departments, 'dept_code');
+    if (!this.editMode) {
+      this.departmentForm.patchValue({ dept_code: fallback });
+    }
+    this.masterService.getNextDepartmentCode().subscribe({
+      next: (res) => {
+        if (!this.editMode && res?.next_code) {
+          this.departmentForm.patchValue({ dept_code: res.next_code });
+        }
+      },
+      error: () => {
+        if (!this.editMode) {
+          this.departmentForm.patchValue({ dept_code: fallback });
+        }
       },
     });
   }
@@ -92,7 +116,7 @@ export class DepartmentmasterComponent {
       return;
     }
 
-    const payload: Department = this.departmentForm.value;
+    const payload: Department = this.departmentForm.getRawValue();
 
     if (this.editMode && this.editId) {
     // UPDATE
@@ -155,6 +179,7 @@ export class DepartmentmasterComponent {
     this.editMode = false;
     this.editId = undefined;
     this.departmentForm.get('dept_code')?.enable();
+    this.setNextDepartmentCode();
   }
   // -------------------------------
   // trackBy (Performance)

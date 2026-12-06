@@ -14,6 +14,7 @@ import { SUPPLIER_COLUMNS } from '../models/supplier-columns';
 import { MasterLayoutComponent } from '../master-layout/master-layout.component';
 import { Subject, takeUntil } from 'rxjs';
 import { AuthStateService } from '../../../core/services/auth/auth-state.service';
+import { getNextNumericCode } from '../../../core/utils/code.util';
 @Component({
   selector: 'app-suppliermaster',
   standalone: true,
@@ -53,6 +54,28 @@ export class SuppliermasterComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.buildForm();
     this.loadSuppliers();
+    this.setNextSupplierCode();
+  }
+
+  private setNextSupplierCode(): void {
+    const fallback = getNextNumericCode(this.suppliers, 'supplier_code');
+    if (!this.editMode) {
+      this.form.patchValue({ supplier_code: fallback });
+    }
+    this.masterService.getNextSupplierCode()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (res) => {
+          if (!this.editMode && res?.next_code) {
+            this.form.patchValue({ supplier_code: res.next_code });
+          }
+        },
+        error: () => {
+          if (!this.editMode) {
+            this.form.patchValue({ supplier_code: fallback });
+          }
+        },
+      });
   }
 
   //  BUILD FORM (Dynamic)
@@ -77,7 +100,12 @@ export class SuppliermasterComponent implements OnInit, OnDestroy {
     this.masterService.getSuppliers()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (res) => this.suppliers = res,
+        next: (res) => {
+          this.suppliers = res;
+          if (!this.editMode) {
+            this.setNextSupplierCode();
+          }
+        },
         error: (err) => console.error(err)
       });
   }
@@ -151,6 +179,7 @@ export class SuppliermasterComponent implements OnInit, OnDestroy {
     this.form.reset();
     this.editMode = false;
     this.editId = null;
+    this.setNextSupplierCode();
   }
 
   //  CLEANUP
