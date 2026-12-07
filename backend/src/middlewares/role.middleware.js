@@ -43,10 +43,13 @@ exports.checkAnyPrivilege = (featureKeys = [], action = 'view') => {
         return next();
       }
 
-      // ADMIN retains full access by default unless custom privilege rows exist for this user
+      // ADMIN retains full access by default when no enabled privileges exist
       if (req.user.role === 'ADMIN') {
         const [anyRows] = await db.query(
-          `SELECT TOP 1 1 AS has_rows FROM user_privileges WHERE user_id = ?`,
+          `SELECT TOP 1 1 AS has_rows
+           FROM user_privileges
+           WHERE user_id = ?
+             AND (can_view = 1 OR can_add = 1 OR can_edit = 1 OR can_delete = 1)`,
           [req.user.id]
         );
         if (!anyRows.length) {

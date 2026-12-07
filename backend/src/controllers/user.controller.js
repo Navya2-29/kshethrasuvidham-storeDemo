@@ -39,7 +39,12 @@ exports.createUser = async (req, res, next) => {
         [req.body.role_id]
       );
       const targetRole = String(roleRows[0]?.role_name || "").toUpperCase();
-      if (targetRole && targetRole !== "SUPER_ADMIN" && !hasAnyPrivilegeEnabled(req.body?.privileges)) {
+      if (
+        targetRole &&
+        targetRole !== "SUPER_ADMIN" &&
+        targetRole !== "ADMIN" &&
+        !hasAnyPrivilegeEnabled(req.body?.privileges)
+      ) {
         return res.status(400).json({
           message: "At least one privilege must be selected",
         });
@@ -52,11 +57,13 @@ exports.createUser = async (req, res, next) => {
     );
 
     const newUserId = created?.id;
+    const createdRole = String(created?.role_name || "").toUpperCase();
     if (
       newUserId &&
       Array.isArray(req.body?.privileges) &&
       isAdminUser(req.user) &&
-      created?.role_name !== "SUPER_ADMIN"
+      createdRole !== "SUPER_ADMIN" &&
+      (createdRole !== "ADMIN" || hasAnyPrivilegeEnabled(req.body.privileges))
     ) {
       const conn = await db.getConnection();
       try {
@@ -110,6 +117,7 @@ exports.updateUser = async (req, res, next) => {
       if (
         targetRole &&
         targetRole !== "SUPER_ADMIN" &&
+        targetRole !== "ADMIN" &&
         Array.isArray(req.body?.privileges) &&
         !hasAnyPrivilegeEnabled(req.body.privileges)
       ) {
@@ -131,12 +139,16 @@ exports.updateUser = async (req, res, next) => {
         `SELECT r.role_name FROM users u JOIN roles r ON u.role_id = r.id WHERE u.id = ?`,
         [req.params.id]
       );
-      const targetRole = roleRows[0]?.role_name;
+      const targetRole = String(roleRows[0]?.role_name || "").toUpperCase();
       if (targetRole && targetRole !== "SUPER_ADMIN") {
         const conn = await db.getConnection();
         try {
           await conn.beginTransaction();
-          await upsertPrivilegesForUser(conn, Number(req.params.id), req.body.privileges, req.user.id);
+          if (targetRole === "ADMIN" && !hasAnyPrivilegeEnabled(req.body.privileges)) {
+            await conn.query(`DELETE FROM user_privileges WHERE user_id = ?`, [Number(req.params.id)]);
+          } else {
+            await upsertPrivilegesForUser(conn, Number(req.params.id), req.body.privileges, req.user.id);
+          }
           await conn.commit();
           updatedPrivileges = await buildPrivilegesMap(Number(req.params.id), targetRole);
         } catch (privErr) {

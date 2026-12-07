@@ -7,6 +7,7 @@ const canViewPurchaseReport = checkAnyPrivilege(['report_purchase', 'report_purc
 const canViewSalesReport = checkAnyPrivilege(['report_sales', 'report_sales_bill'], 'view');
 const canViewPurchaseReturnReport = checkAnyPrivilege(['report_purchase_return', 'txn_purchase_return'], 'view');
 const canViewItemSalesReport = checkPrivilege('report_item_sales', 'view');
+const canViewUserSalesReport = checkAnyPrivilege(['report_user_sales', 'report_item_sales', 'report_sales'], 'view');
 
 const purchaseReportController = require('../controllers/purchasereport.controller');
 const salesReportController = require('../controllers/salesreport.controller');
@@ -56,6 +57,14 @@ router.get('/itemwisesalesreport', verifyAccessToken, canViewItemSalesReport, sa
 router.post('/itemwisesalesreport', verifyAccessToken, canViewItemSalesReport, salesReportController.getItemWiseSalesReport);
 router.get('/item-wise-sales-report', verifyAccessToken, canViewItemSalesReport, salesReportController.getItemWiseSalesReport);
 router.post('/item-wise-sales-report', verifyAccessToken, canViewItemSalesReport, salesReportController.getItemWiseSalesReport);
+
+// =========================================================================
+// 4b. User-Wise Sales Report: /api/report/userwisesalesreport & /api/report/user-wise-sales-report
+// =========================================================================
+router.get('/userwisesalesreport', verifyAccessToken, canViewUserSalesReport, salesReportController.getUserWiseSalesReport);
+router.post('/userwisesalesreport', verifyAccessToken, canViewUserSalesReport, salesReportController.getUserWiseSalesReport);
+router.get('/user-wise-sales-report', verifyAccessToken, canViewUserSalesReport, salesReportController.getUserWiseSalesReport);
+router.post('/user-wise-sales-report', verifyAccessToken, canViewUserSalesReport, salesReportController.getUserWiseSalesReport);
 
 // =========================================================================
 // 5. Product-Wise Purchase Report: /api/report/productwisepurchasereport

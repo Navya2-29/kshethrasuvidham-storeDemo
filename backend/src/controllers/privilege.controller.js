@@ -10,7 +10,14 @@ async function buildPrivilegesMap(userId, roleName) {
   );
 
   const isSuperAdmin = roleName === "SUPER_ADMIN";
-  const isUnrestrictedAdmin = roleName === "ADMIN" && rows.length === 0;
+  const hasAnyEnabledRow = rows.some(
+    (r) =>
+      Boolean(r.can_view) ||
+      Boolean(r.can_add) ||
+      Boolean(r.can_edit) ||
+      Boolean(r.can_delete)
+  );
+  const isUnrestrictedAdmin = roleName === "ADMIN" && !hasAnyEnabledRow;
   const rowMap = new Map(rows.map((r) => [r.feature_key, r]));
 
   const privileges = {};
@@ -190,13 +197,15 @@ exports.saveUserPrivileges = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    if (userRows[0].role_name === "SUPER_ADMIN") {
+    const targetRole = userRows[0].role_name;
+    if (targetRole === "SUPER_ADMIN") {
       return res.status(403).json({
         message: "SUPER_ADMIN always retains full system privileges",
       });
     }
 
-    if (!hasAnyPrivilegeEnabled(items)) {
+    const hasAnyEnabled = hasAnyPrivilegeEnabled(items);
+    if (targetRole !== "ADMIN" && !hasAnyEnabled) {
       return res.status(400).json({
         message: "At least one privilege must be selected",
       });
@@ -204,7 +213,11 @@ exports.saveUserPrivileges = async (req, res) => {
 
     await conn.beginTransaction();
 
-    await upsertPrivilegesForUser(conn, userId, items, req.user?.id || null);
+    if (targetRole === "ADMIN" && !hasAnyEnabled) {
+      await conn.query(`DELETE FROM user_privileges WHERE user_id = ?`, [userId]);
+    } else {
+      await upsertPrivilegesForUser(conn, userId, items, req.user?.id || null);
+    }
 
     await conn.commit();
 
