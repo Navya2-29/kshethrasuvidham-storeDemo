@@ -338,6 +338,15 @@ export class PurchaseComponent implements OnInit, OnDestroy {
     const row = this.items.at(index);
     const product = this.products.find((p) => p.id == (row.value.product_id as any)) || null;
 
+    if (product?.supplier_id && !this.form.get('supplier_id')?.value) {
+      const matchedSupplier = this.suppliers.find(
+        (s) => Number(s.id) === Number(product.supplier_id),
+      );
+      if (matchedSupplier) {
+        this.selectSupplier(matchedSupplier);
+      }
+    }
+
     this.applyRowAuthorPublisher(index, product);
     this.applyPricingFromProduct(index, product);
   }
