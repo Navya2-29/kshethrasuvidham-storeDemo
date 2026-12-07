@@ -1,5 +1,6 @@
 const db = require('../config/db.config');
 const { getNextSequentialCode } = require('../utils/codeGenerator.util');
+const { ensureDefaultDepartment } = require('../utils/stockSync.util');
 
 // GET next sequential department code (starts at 1)
 exports.getNextDepartmentCode = async (req, res) => {
@@ -15,6 +16,7 @@ exports.getNextDepartmentCode = async (req, res) => {
 // GET all departments
 exports.getAllDepartments = async (req, res) => {
   try {
+    await ensureDefaultDepartment(db);
     const [rows] = await db.query(
       `SELECT id, dept_code, dept_name,dept_nameml
        FROM departments
