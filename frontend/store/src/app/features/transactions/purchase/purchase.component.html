@@ -50,13 +50,15 @@
         <div class="field-box date-field">
           <label>Invoice Date <span class="mandatory">*</span></label>
           <input id="purchase_invoice_date" type="date" formControlName="invoice_date"
-            (keydown.enter)="onEnterMove($event, ['purchase_receipt_date'])" />
+            (keydown.enter)="onEnterMove($event, ['purchase_prod_0'])" />
         </div>
 
         <div class="field-box date-field">
           <label>Receipt Date <span class="mandatory">*</span></label>
           <input id="purchase_receipt_date" type="date" formControlName="receipt_date"
-            (keydown.enter)="onEnterMove($event, ['purchase_prod_0'])" />
+            [min]="todayDate" [max]="todayDate" readonly tabindex="-1"
+            (keydown)="$event.preventDefault()"
+            title="Current date is locked for Receipt Date" />
         </div>
         <!-- 
         <div class="field-box dept-field" *ngIf="storeContext.selectedDepartment() as dept">

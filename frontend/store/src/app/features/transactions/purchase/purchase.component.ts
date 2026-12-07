@@ -30,6 +30,7 @@ import { AuthStateService } from '../../../core/services/auth/auth-state.service
 import { Product } from '../../masters/models/product.model';
 import { Subject, debounceTime, distinctUntilChanged, forkJoin, takeUntil } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
+import { getTodayDateString } from '../../../core/utils/date.util';
 
 @Component({
   selector: 'app-purchase',
@@ -100,8 +101,12 @@ export class PurchaseComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  get todayDate(): string {
+    return getTodayDateString();
+  }
+
   initForm() {
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.todayDate;
     this.form = this.fb.group({
       order_no: [''],
       invoice_no: ['', Validators.required],
@@ -530,7 +535,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
         supplier_id: formVal.supplier_id,
 
         invoice_date: formVal.invoice_date,
-        receipt_date: formVal.receipt_date,
+        receipt_date: this.todayDate,
         total_amount: formVal.total_amount,
         discount_amount: formVal.discount_amount,
         other_charges: formVal.other_charges,
@@ -903,7 +908,7 @@ export class PurchaseComponent implements OnInit, OnDestroy {
           supplier_name: supplier ? supplier.supplier_name || '' : (res.header.supplier_name || ''),
 
           invoice_date: formatDate(res.header.invoice_date),
-          receipt_date: formatDate(res.header.receipt_date),
+          receipt_date: this.todayDate,
           total_amount: res.header.total_amount,
           discount_amount: res.header.discount_amount,
           other_charges: res.header.other_charges,
