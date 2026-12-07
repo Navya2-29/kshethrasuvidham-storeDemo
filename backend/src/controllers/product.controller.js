@@ -1,28 +1,57 @@
 const db = require("../config/db.config");
 const { getSoleDepartmentId } = require("../utils/stockSync.util");
 
-// Ensure is_price_editable and supplier_id columns exist in products table
-(async () => {
-  try {
-    const [cols] = await db.query(
-      `SELECT COLUMN_NAME AS [Field] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'products' AND COLUMN_NAME = 'is_price_editable'`
-    );
-    if (!cols || cols.length === 0) {
-      await db.query(`ALTER TABLE [products] ADD [is_price_editable] BIT NOT NULL DEFAULT 0`);
-      console.log("Added column is_price_editable to products table");
-    }
+let ensureProductMrpColumnsPromise = null;
 
-    const [supCols] = await db.query(
-      `SELECT COLUMN_NAME AS [Field] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'products' AND COLUMN_NAME = 'supplier_id'`
-    );
-    if (!supCols || supCols.length === 0) {
-      await db.query(`ALTER TABLE [products] ADD [supplier_id] INT NULL`);
-      console.log("Added column supplier_id to products table");
-    }
-  } catch (err) {
-    // Database connection or table not yet initialized
+function ensureProductMrpColumns() {
+  if (!ensureProductMrpColumnsPromise) {
+    ensureProductMrpColumnsPromise = (async () => {
+      const [cols] = await db.query(
+        `SELECT COLUMN_NAME AS [Field] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'products' AND COLUMN_NAME = 'is_price_editable'`
+      );
+      if (!cols || cols.length === 0) {
+        await db.query(`ALTER TABLE [products] ADD [is_price_editable] BIT NOT NULL DEFAULT 0`);
+        console.log("Added column is_price_editable to products table");
+      }
+
+      const [supCols] = await db.query(
+        `SELECT COLUMN_NAME AS [Field] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'products' AND COLUMN_NAME = 'supplier_id'`
+      );
+      if (!supCols || supCols.length === 0) {
+        await db.query(`ALTER TABLE [products] ADD [supplier_id] INT NULL`);
+        console.log("Added column supplier_id to products table");
+      }
+
+      const [slMrpCols] = await db.query(
+        `SELECT COLUMN_NAME AS [Field] FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'products' AND COLUMN_NAME = 'SL_MRP'`
+      );
+      if (!slMrpCols || slMrpCols.length === 0) {
+        await db.query(`ALTER TABLE [products] ADD [SL_MRP] DECIMAL(18,2) NULL`);
+        console.log("Added column SL_MRP to products table");
+      }
+
+      const [mlCols] = await db.query(
+        `SELECT IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'products' AND COLUMN_NAME = 'product_nameml'`
+      );
+      if (mlCols?.[0]?.IS_NULLABLE === 'NO') {
+        await db.query(
+          `IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'uq_product_nameml' AND object_id = OBJECT_ID('products'))
+             DROP INDEX [uq_product_nameml] ON [products];
+           ALTER TABLE [products] ALTER COLUMN [product_nameml] NVARCHAR(200) NULL;
+           CREATE UNIQUE NONCLUSTERED INDEX [uq_product_nameml] ON [products]([product_nameml])
+             WHERE [product_nameml] IS NOT NULL AND [product_nameml] <> '';`
+        );
+        console.log("Updated product_nameml to nullable and filtered uq_product_nameml index");
+      }
+    })().catch((err) => {
+      ensureProductMrpColumnsPromise = null;
+      console.error("Failed ensuring product columns:", err.message);
+    });
   }
-})();
+  return ensureProductMrpColumnsPromise;
+}
+
+ensureProductMrpColumns();
 
 async function isBookstore() {
   const [[row]] = await db.query(
@@ -41,14 +70,26 @@ function validateProductInput(body, bookstore) {
   const errors = [];
 
   const product_name = (body.product_name || "").trim();
-  const product_nameml = (body.product_nameml || "").trim();
+  const product_nameml = (body.product_nameml || "").trim() || null;
   const unit = (body.unit || "").trim();
   const sale_item = (body.sale_item || "").trim();
   const category = Number(body.category);
   const supplier_id = body.supplier_id ? Number(body.supplier_id) : null;
 
   const cost_price = Number(body.cost_price);
-  const mrp = Number(body.mrp);
+  const rawRlMrp =
+    body.mrp !== undefined && body.mrp !== ""
+      ? body.mrp
+      : body.retail_mrp;
+  const rawSlMrp =
+    body.SL_MRP !== undefined && body.SL_MRP !== ""
+      ? body.SL_MRP
+      : body.special_mrp;
+  const mrp = Number(rawRlMrp);
+  const SL_MRP =
+    rawSlMrp === undefined || rawSlMrp === null || rawSlMrp === ""
+      ? 0
+      : Number(rawSlMrp);
   const selling_price = Number(body.selling_price);
 
   const gst_percent =
@@ -72,7 +113,6 @@ function validateProductInput(body, bookstore) {
   const publisher_ids = toIdArray(body.publisher_ids);
 
   if (!product_name) errors.push("Product name is required");
-  if (!product_nameml) errors.push("Product name (regional) is required");
   if (!unit) errors.push("Unit is required");
   if (!category) errors.push("Category is required");
   if (!sale_item) errors.push("Sale item is required");
@@ -80,8 +120,11 @@ function validateProductInput(body, bookstore) {
   if (body.cost_price === undefined || body.cost_price === "" || isNaN(cost_price)) {
     errors.push("Cost amount is required and must be a number");
   }
-  if (body.mrp === undefined || body.mrp === "" || isNaN(mrp)) {
-    errors.push("MRP is required and must be a number");
+  if (isNaN(SL_MRP) || SL_MRP < 0) {
+    errors.push("Special MRP (SL MRP) must be a valid non-negative number");
+  }
+  if (rawRlMrp === undefined || rawRlMrp === "" || isNaN(mrp)) {
+    errors.push("Retail MRP (RL MRP) is required and must be a number");
   }
   if (body.selling_price === undefined || body.selling_price === "" || isNaN(selling_price)) {
     errors.push("Selling price is required and must be a number");
@@ -101,8 +144,8 @@ function validateProductInput(body, bookstore) {
   }
 
   if (!isNaN(cost_price) && !isNaN(mrp) && !isNaN(selling_price)) {
-    if (!(cost_price < selling_price && selling_price < mrp)) {
-      errors.push("Prices must satisfy Cost Price < Selling Price < MRP");
+    if (!(cost_price <= selling_price && selling_price <= mrp && cost_price <= mrp)) {
+      errors.push("Prices must satisfy Cost Price <= Selling Price <= Retail MRP (RL MRP)");
     }
   }
 
@@ -123,6 +166,7 @@ function validateProductInput(body, bookstore) {
       is_price_editable,
       cost_price,
       mrp,
+      SL_MRP,
       selling_price,
       gst_percent,
       min_qty,
@@ -152,6 +196,7 @@ function mapDupEntryError(err) {
 // Shared: fetch products (optionally including inactive) with their
 // authors/publishers batched in, to avoid N+1 queries.
 async function fetchProducts({ activeOnly }) {
+  await ensureProductMrpColumns();
   // In single-department stores, every MAIN_STORE stock change is mirrored
   // into that sole department (see stockSync.util.js) but never reduced by
   // sales - so MAIN_STORE alone would show a stale, ever-growing number.
@@ -165,7 +210,7 @@ async function fetchProducts({ activeOnly }) {
       SELECT p.id,
        p.product_code,
        p.product_name,
-       p.product_nameml,
+       COALESCE(p.product_nameml, '') AS product_nameml,
        p.unit,
        c.category_name AS category,
        c.id AS cid,
@@ -179,6 +224,7 @@ async function fetchProducts({ activeOnly }) {
        p.max_qty,
        p.cost_price,
        p.mrp,
+       COALESCE(p.SL_MRP, 0) AS SL_MRP,
        p.selling_price,
        p.gst_percent,
        p.sale_item,
@@ -326,7 +372,7 @@ async function freeInactiveProduct(connOrDb, productId) {
       `UPDATE products 
        SET product_code = CONCAT(product_code, '_del_', id),
            product_name = CONCAT(product_name, ' (deleted-', id, ')'),
-           product_nameml = CONCAT(product_nameml, ' (deleted-', id, ')')
+           product_nameml = CASE WHEN product_nameml IS NOT NULL AND product_nameml <> '' THEN CONCAT(product_nameml, ' (deleted-', id, ')') ELSE NULL END
        WHERE id = ?`,
       [productId]
     );
@@ -349,6 +395,7 @@ exports.getNextProductCode = async (req, res) => {
 // CREATE product
 exports.createProduct = async (req, res) => {
   try {
+    await ensureProductMrpColumns();
     const bookstore = await isBookstore();
     let product_code = (req.body.product_code || "").trim();
     if (!product_code) {
@@ -400,8 +447,8 @@ exports.createProduct = async (req, res) => {
         `INSERT INTO products (
           product_code, product_name, product_nameml, unit, category_id, supplier_id,
           author_id, publisher_id, min_qty, max_qty, cost_price, selling_price,
-          mrp, gst_percent, sale_item, is_price_editable, hsn_code, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          mrp, SL_MRP, gst_percent, sale_item, is_price_editable, hsn_code, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           product_code,
           values.product_name,
@@ -416,6 +463,7 @@ exports.createProduct = async (req, res) => {
           values.cost_price,
           values.selling_price,
           values.mrp,
+          values.SL_MRP,
           values.gst_percent,
           values.sale_item,
           values.is_price_editable,
@@ -465,6 +513,7 @@ exports.createProduct = async (req, res) => {
 // UPDATE product
 exports.updateProduct = async (req, res) => {
   try {
+    await ensureProductMrpColumns();
     const { id } = req.params;
 
     const bookstore = await isBookstore();
@@ -503,6 +552,7 @@ exports.updateProduct = async (req, res) => {
           cost_price=?,
           selling_price=?,
           mrp=?,
+          SL_MRP=?,
           gst_percent=?,
           sale_item=?,
           is_price_editable=?,
@@ -521,6 +571,7 @@ exports.updateProduct = async (req, res) => {
           values.cost_price,
           values.selling_price,
           values.mrp,
+          values.SL_MRP,
           values.gst_percent,
           values.sale_item,
           values.is_price_editable,
@@ -609,7 +660,7 @@ exports.deleteProduct = async (req, res) => {
          SET is_active = 0,
              product_code = CONCAT(product_code, '_del_', id),
              product_name = CONCAT(product_name, ' (deleted-', id, ')'),
-             product_nameml = CONCAT(product_nameml, ' (deleted-', id, ')')
+             product_nameml = CASE WHEN product_nameml IS NOT NULL AND product_nameml <> '' THEN CONCAT(product_nameml, ' (deleted-', id, ')') ELSE NULL END
          WHERE id = ?`,
         [id]
       );
@@ -628,6 +679,7 @@ exports.deleteProduct = async (req, res) => {
 
 exports.productByCode = async (req, res) => {
   try {
+    await ensureProductMrpColumns();
     const { code } = req.params;
 
     const [rows] = await db.query(
@@ -642,7 +694,8 @@ exports.productByCode = async (req, res) => {
          p.max_qty,
          p.cost_price,
          p.selling_price,
-         p.mrp
+         p.mrp,
+         COALESCE(p.SL_MRP, 0) AS SL_MRP
        FROM products p
        LEFT JOIN categories c ON p.category_id = c.id
        WHERE p.product_code = ?

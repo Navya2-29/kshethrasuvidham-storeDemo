@@ -55,6 +55,7 @@ exports.getProductsByDepartment = async (req, res) => {
       p.hsn_code,
       p.unit,
       p.mrp,
+      COALESCE(p.SL_MRP, 0) AS SL_MRP,
       p.cost_price,
       COALESCE(p.is_price_editable, 0) AS is_price_editable,
       s.qty AS quantity
@@ -321,6 +322,7 @@ exports.getSalesProducts = async (req, res) => {
         p.product_name,
         p.unit,
         p.mrp,
+        COALESCE(p.SL_MRP, 0) AS SL_MRP,
         p.cost_price,
         p.selling_price,
         p.gst_percent,
