@@ -106,7 +106,7 @@ export class QuickAddProductDialogComponent implements OnInit, OnDestroy {
       {
         product_code: ['', Validators.required],
         product_name: ['', Validators.required],
-        product_nameml: ['', Validators.required],
+        product_nameml: [''],
 
         unit: ['', Validators.required],
         category: ['', Validators.required],
@@ -117,6 +117,7 @@ export class QuickAddProductDialogComponent implements OnInit, OnDestroy {
         max_qty: [0, [Validators.min(0)]],
 
         cost_price: [0, Validators.required],
+        SL_MRP: [0, [Validators.min(0)]],
         mrp: [0, Validators.required],
         selling_price: [0, Validators.required],
 
@@ -265,7 +266,7 @@ export class QuickAddProductDialogComponent implements OnInit, OnDestroy {
     const payload: ProductPayload = {
       product_code: prodCode,
       product_name: raw.product_name?.trim(),
-      product_nameml: raw.product_nameml?.trim(),
+      product_nameml: raw.product_nameml?.trim() || '',
 
       unit: raw.unit,
       category: Number(raw.category),
@@ -276,6 +277,7 @@ export class QuickAddProductDialogComponent implements OnInit, OnDestroy {
 
       cost_price: Number(raw.cost_price || 0),
       mrp: Number(raw.mrp || 0),
+      SL_MRP: Number(raw.SL_MRP || 0),
       selling_price: Number(raw.selling_price || 0),
 
       gst_percent: Number(raw.gst_percent || 0),
@@ -350,25 +352,26 @@ export class QuickAddProductDialogComponent implements OnInit, OnDestroy {
       this.submitted ||
       !!this.f['cost_price'].touched ||
       !!this.f['selling_price'].touched ||
+      !!this.f['SL_MRP'].touched ||
       !!this.f['mrp'].touched
     );
   }
 
   private priceValidator(group: AbstractControl): ValidationErrors | null {
     const cost = Number(group.get('cost_price')?.value || 0);
-    const mrp = Number(group.get('mrp')?.value || 0);
+    const retailMrp = Number(group.get('mrp')?.value || 0);
     const selling = Number(group.get('selling_price')?.value || 0);
 
     const errors: any = {};
 
-    if (!(cost < selling)) {
-      errors.costNotLessThanSelling = true;
+    if (cost > selling) {
+      errors.costGreaterThanSelling = true;
     }
-    if (!(cost < mrp)) {
-      errors.costNotLessThanMrp = true;
+    if (cost > retailMrp) {
+      errors.costGreaterThanRetailMrp = true;
     }
-    if (!(selling < mrp)) {
-      errors.sellingNotLessThanMrp = true;
+    if (selling > retailMrp) {
+      errors.sellingExceedsRetailMrp = true;
     }
 
     return Object.keys(errors).length ? errors : null;

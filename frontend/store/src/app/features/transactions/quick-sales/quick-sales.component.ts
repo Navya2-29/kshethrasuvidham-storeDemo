@@ -445,6 +445,10 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
           product_id: '',
           product_code: '',
           product_name: '',
+          mrp_type: 'RL',
+          SL_MRP: 0,
+          retail_mrp: 0,
+          mrp: 0,
           selling_price: 0,
           amount: 0,
           in_hand_qty: 0,
@@ -463,6 +467,10 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
           product_id: '',
           product_code: '',
           product_name: '',
+          mrp_type: 'RL',
+          SL_MRP: 0,
+          retail_mrp: 0,
+          mrp: 0,
           selling_price: 0,
           amount: 0,
           in_hand_qty: 0,
@@ -475,6 +483,8 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
     const row = this.items.at(index);
     const qty = +row.get('qty')?.value || 1;
     const inHand = Math.max(0, stock - qty);
+    const retailMrp = Number(product.mrp ?? product.selling_price ?? 0);
+    const slMrp = Number(product.SL_MRP ?? 0);
 
     row.patchValue(
       {
@@ -484,9 +494,12 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
         author: product.author_name,
         publisher: product.publisher_name,
         unit: product.unit,
-        mrp: product.mrp,
+        mrp_type: 'RL',
+        SL_MRP: slMrp,
+        retail_mrp: retailMrp,
+        mrp: retailMrp,
         cost_price: product.cost_price,
-        selling_price: product.selling_price,
+        selling_price: retailMrp,
         is_price_editable: !!(
           product.is_price_editable === 1 ||
           product.is_price_editable === true ||
@@ -517,6 +530,10 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
         {
           product_id: '',
           product_code: '',
+          mrp_type: 'RL',
+          SL_MRP: 0,
+          retail_mrp: 0,
+          mrp: 0,
           selling_price: 0,
           amount: 0,
           in_hand_qty: 0,
@@ -583,6 +600,9 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
       qty: [1, [Validators.required, Validators.min(1)]],
       unit: ['Nos'],
       gst_percent: [0],
+      mrp_type: ['RL'],
+      SL_MRP: [0.0],
+      retail_mrp: [0.0],
       mrp: [0.0],
       cost_price: [0.0],
       selling_price: [0.0],
@@ -620,6 +640,8 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
 
       const qty = +row.get('qty')?.value || 1;
       const inHand = Math.max(0, stock - qty);
+      const retailMrp = Number(product.mrp ?? product.selling_price ?? 0);
+      const slMrp = Number(product.SL_MRP ?? 0);
 
       row.patchValue(
         {
@@ -628,9 +650,12 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
           author: product.author_name,
           publisher: product.publisher_name,
           unit: product.unit,
-          mrp: product.mrp,
+          mrp_type: 'RL',
+          SL_MRP: slMrp,
+          retail_mrp: retailMrp,
+          mrp: retailMrp,
           cost_price: product.cost_price,
-          selling_price: product.selling_price,
+          selling_price: retailMrp,
           is_price_editable: !!(
             product.is_price_editable === 1 ||
             product.is_price_editable === true ||
@@ -679,6 +704,9 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
         qty: 1,
         unit: 'Nos',
         gst_percent: 0,
+        mrp_type: 'RL',
+        SL_MRP: 0.0,
+        retail_mrp: 0.0,
         mrp: 0.0,
         cost_price: 0.0,
         selling_price: 0.0,
@@ -779,8 +807,36 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
 
   onQtyEnter(index: number, event: Event): void {
     event.preventDefault();
+    this.focusElement('mrp_type_' + index);
+  }
+
+  onMrpTypeChange(index: number): void {
     const row = this.items.at(index);
-    if (row.get('is_price_editable')?.value) {
+    if (!row) return;
+
+    const mrpType = row.get('mrp_type')?.value === 'SL' ? 'SL' : 'RL';
+    const chosenRate =
+      mrpType === 'SL'
+        ? Number(row.get('SL_MRP')?.value ?? 0)
+        : Number(row.get('retail_mrp')?.value ?? row.get('mrp')?.value ?? 0);
+
+    row.patchValue(
+      {
+        mrp: chosenRate,
+        selling_price: chosenRate,
+      },
+      { emitEvent: false },
+    );
+
+    this.calculateRow(index);
+    this.calculateTotals();
+    this.cdr.markForCheck();
+  }
+
+  onMrpTypeEnter(index: number, event: Event): void {
+    event.preventDefault();
+    const row = this.items.at(index);
+    if (row?.get('is_price_editable')?.value) {
       this.focusElement('rate_' + index);
     } else {
       this.focusElement('add_' + index);
@@ -1195,6 +1251,9 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
             qty,
             unit: itemData.unit || 'Nos',
             gst_percent: itemData.gst_percent || 0,
+            mrp_type: itemData.mrp_type || 'RL',
+            SL_MRP: itemData.SL_MRP || 0,
+            retail_mrp: itemData.retail_mrp || 0,
             mrp: itemData.mrp || 0,
             cost_price: itemData.cost_price || 0,
             selling_price: itemData.selling_price || 0,

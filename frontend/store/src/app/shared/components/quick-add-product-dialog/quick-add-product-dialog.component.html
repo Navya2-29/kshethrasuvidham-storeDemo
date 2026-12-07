@@ -59,13 +59,10 @@
         <!-- 3. Prod Name (Mal) -->
         <div class="qap-form-group">
           <label class="qap-label" for="qap_product_nameml">
-            Prod Name(Mal)<span class="qap-required">*</span>
+            Prod Name(Mal)
           </label>
           <input type="text" id="qap_product_nameml" class="qap-input" formControlName="product_nameml"
             placeholder="Enter product name (Mal)" />
-          <div class="qap-error-msg" *ngIf="f['product_nameml'].touched && f['product_nameml'].hasError('required')">
-            Product Name(Mal) is required
-          </div>
         </div>
 
         <!-- 4. Unit -->
@@ -131,15 +128,24 @@
           </div>
         </div>
 
-        <!-- 9. MRP -->
+        <!-- 9. Special MRP (SL MRP) -->
+        <div class="qap-form-group">
+          <label class="qap-label" for="qap_SL_MRP">
+            Special MRP (SL MRP)
+          </label>
+          <input type="text" id="qap_SL_MRP" class="qap-input" formControlName="SL_MRP"
+            placeholder="Enter SL MRP" appNumbersOnly />
+        </div>
+
+        <!-- 10. Retail MRP (RL MRP) -->
         <div class="qap-form-group">
           <label class="qap-label" for="qap_mrp">
-            MRP<span class="qap-required">*</span>
+            Retail MRP (RL MRP)<span class="qap-required">*</span>
           </label>
           <input type="text" id="qap_mrp" class="qap-input" formControlName="mrp"
-            placeholder="Enter mrp" appNumbersOnly />
+            placeholder="Enter RL MRP" appNumbersOnly />
           <div class="qap-error-msg" *ngIf="f['mrp'].touched && f['mrp'].hasError('required')">
-            MRP is required
+            Retail MRP (RL MRP) is required
           </div>
         </div>
 
@@ -199,7 +205,7 @@
         </div>
 
         <!-- 15. Price Change -->
-        <div class="qap-form-group qap-col-span-2">
+        <div class="qap-form-group">
           <label class="qap-label" for="qap_is_price_editable">Price Change</label>
           <div class="qap-toggle-row">
             <label class="qap-switch-toggle" title="Allow rate change in sales">
@@ -209,8 +215,8 @@
             <span class="qap-toggle-status" [class.active]="f['is_price_editable'].value">
               {{ f['is_price_editable'].value ? 'Editable in Sales' : 'Fixed in Sales' }}
             </span>
-            <small class="qap-helper-text">(Allow cashier to edit rate during sales)</small>
           </div>
+          <small class="qap-helper-text">Allow cashier to edit rate during sales</small>
         </div>
 
       </div>
@@ -280,15 +286,15 @@
 
       <!-- PRICE HIERARCHY VALIDATION BOX -->
       <div class="qap-price-validation-box"
-        *ngIf="pricesTouched() && (productForm.errors?.['costNotLessThanSelling'] || productForm.errors?.['costNotLessThanMrp'] || productForm.errors?.['sellingNotLessThanMrp'])">
-        <div class="qap-error-msg" *ngIf="productForm.errors?.['costNotLessThanSelling']">
-          Cost Price must be less than Selling Price
+        *ngIf="pricesTouched() && (productForm.errors?.['costGreaterThanSelling'] || productForm.errors?.['costGreaterThanRetailMrp'] || productForm.errors?.['sellingExceedsRetailMrp'])">
+        <div class="qap-error-msg" *ngIf="productForm.errors?.['costGreaterThanSelling']">
+          Selling Price must be greater than or equal to Cost Price
         </div>
-        <div class="qap-error-msg" *ngIf="productForm.errors?.['costNotLessThanMrp']">
-          Cost Price must be less than MRP
+        <div class="qap-error-msg" *ngIf="productForm.errors?.['costGreaterThanRetailMrp']">
+          Retail MRP (RL MRP) must be greater than or equal to Cost Price
         </div>
-        <div class="qap-error-msg" *ngIf="productForm.errors?.['sellingNotLessThanMrp']">
-          Selling Price must be less than MRP
+        <div class="qap-error-msg" *ngIf="productForm.errors?.['sellingExceedsRetailMrp']">
+          Selling Price cannot exceed Retail MRP (RL MRP)
         </div>
       </div>
     </div>
