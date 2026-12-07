@@ -111,10 +111,10 @@
                     {{ isLowStock(p) ? '⚠ ' : '' }}{{ p.product_code }} - {{ p.product_name }}
                   </option>
                 </select>
-                <button *ngIf="authState.hasPrivilege('master_product', 'add')" type="button"
+                <!-- <button *ngIf="authState.hasPrivilege('master_product', 'add')" type="button"
                   class="btn-inline-add-prod" (click)="openQuickAddProduct(i)" title="Quick Add New Product">
                   +
-                </button>
+                </button> -->
               </div>
               <div class="row-hint" *ngIf="stockHint(i) as hint">{{ hint }}</div>
               <div class="row-warning" *ngIf="minQtyWarning(i) as w" [title]="w">⚠ Below Min</div>

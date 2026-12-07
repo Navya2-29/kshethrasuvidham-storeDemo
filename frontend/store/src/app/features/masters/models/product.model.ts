@@ -8,7 +8,7 @@ export interface Product {
   id: number;
   product_code: string;
   product_name: string;
-  product_nameml: string;
+  product_nameml?: string;
   unit: string;
   category: number;
   cid: number;
@@ -18,6 +18,7 @@ export interface Product {
   max_qty: number;
   cost_price: number;
   mrp: number;
+  SL_MRP?: number;
   gst_percent: number;
   auther?: string;
   sale_item: string;
@@ -41,7 +42,7 @@ export interface Product {
   export interface ProductPayload {
   product_code: string;
   product_name: string;
-  product_nameml: string;
+  product_nameml?: string;
   unit: string;
 
   category: number;
@@ -52,6 +53,7 @@ export interface Product {
 
   cost_price: number;
   mrp: number;
+  SL_MRP?: number;
   selling_price: number;
   is_price_editable?: number | boolean;
   gst_percent: number;

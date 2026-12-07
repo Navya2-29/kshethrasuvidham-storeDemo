@@ -55,13 +55,10 @@
           <!-- 3. Prod Name (Mal) -->
           <div class="form-group">
             <label class="form-label" for="product_nameml">
-              Prod Name(Mal)<span class="required">*</span>
+              Prod Name(Mal)
             </label>
             <input type="text" id="product_nameml" class="form-input" formControlName="product_nameml"
               placeholder="Enter product name (Mal)" />
-            <div class="error-msg" *ngIf="f['product_nameml'].touched && f['product_nameml'].hasError('required')">
-              Product Name(Mal) is required
-            </div>
           </div>
 
           <!-- 4. Unit -->
@@ -127,15 +124,24 @@
             </div>
           </div>
 
-          <!-- 8. MRP -->
+          <!-- 8. Special MRP (SL MRP) -->
+          <div class="form-group">
+            <label class="form-label" for="SL_MRP">
+              Special MRP (SL MRP)
+            </label>
+            <input type="text" id="SL_MRP" class="form-input" formControlName="SL_MRP"
+              placeholder="Enter SL MRP" appNumbersOnly />
+          </div>
+
+          <!-- 9. Retail MRP (RL MRP) -->
           <div class="form-group">
             <label class="form-label" for="mrp">
-              MRP<span class="required">*</span>
+              Retail MRP (RL MRP)<span class="required">*</span>
             </label>
-            <input type="text" id="mrp" class="form-input" formControlName="mrp" placeholder="Enter mrp"
-              appNumbersOnly />
+            <input type="text" id="mrp" class="form-input" formControlName="mrp"
+              placeholder="Enter RL MRP" appNumbersOnly />
             <div class="error-msg" *ngIf="f['mrp'].touched && f['mrp'].hasError('required')">
-              MRP is required
+              Retail MRP (RL MRP) is required
             </div>
           </div>
 
@@ -278,14 +284,14 @@
 
         <!-- VALIDATION WARNINGS -->
         <div class="price-validation-box" *ngIf="pricesTouched() && productForm.errors">
-          <div class="error-msg" *ngIf="productForm.errors?.['costNotLessThanSelling']">
-            Cost Price must be less than Selling Price
+          <div class="error-msg" *ngIf="productForm.errors?.['costGreaterThanSelling']">
+            Selling Price must be greater than or equal to Cost Price
           </div>
-          <div class="error-msg" *ngIf="productForm.errors?.['costNotLessThanMrp']">
-            Cost Price must be less than MRP
+          <div class="error-msg" *ngIf="productForm.errors?.['costGreaterThanRetailMrp']">
+            Retail MRP (RL MRP) must be greater than or equal to Cost Price
           </div>
-          <div class="error-msg" *ngIf="productForm.errors?.['sellingNotLessThanMrp']">
-            Selling Price must be less than MRP
+          <div class="error-msg" *ngIf="productForm.errors?.['sellingExceedsRetailMrp']">
+            Selling Price cannot exceed Retail MRP (RL MRP)
           </div>
         </div>
 
@@ -449,7 +455,8 @@
               <div class="price-cell">
                 <span><b>Cost:</b> {{ element.cost_price | number:'1.2-2' }}</span>
                 <span><b>Selling:</b> {{ element.selling_price | number:'1.2-2' }}</span>
-                <span><b>MRP:</b> {{ element.mrp | number:'1.2-2' }}</span>
+                <span><b>SL MRP:</b> {{ (element.SL_MRP ?? 0) | number:'1.2-2' }}</span>
+                <span><b>RL MRP:</b> {{ (element.mrp ?? 0) | number:'1.2-2' }}</span>
                 <span *ngIf="isProductPriceEditable(element)" class="badge-price-change"
                   title="Rate can be edited during sales">
                   Price Change Allowed

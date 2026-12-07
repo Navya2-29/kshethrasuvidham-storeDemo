@@ -201,7 +201,7 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
       {
         product_code: ['', Validators.required],
         product_name: ['', Validators.required],
-        product_nameml: ['', Validators.required],
+        product_nameml: [''],
 
         unit: ['', Validators.required],
         category: ['', Validators.required],
@@ -211,6 +211,7 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
         max_qty: [0, [Validators.min(0)]],
 
         cost_price: [0, Validators.required],
+        SL_MRP: [0, [Validators.min(0)]],
         mrp: [0, Validators.required],
         selling_price: [0, Validators.required],
 
@@ -346,7 +347,7 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
     const payload: ProductPayload = {
       product_code: prodCode,
       product_name: raw.product_name?.trim(),
-      product_nameml: raw.product_nameml?.trim(),
+      product_nameml: raw.product_nameml?.trim() || '',
 
       unit: raw.unit,
       category: Number(raw.category),
@@ -357,6 +358,7 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
 
       cost_price: Number(raw.cost_price || 0),
       mrp: Number(raw.mrp || 0),
+      SL_MRP: Number(raw.SL_MRP || 0),
       selling_price: Number(raw.selling_price || 0),
 
       gst_percent: Number(raw.gst_percent || 0),
@@ -442,7 +444,8 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
       max_qty: product.max_qty,
 
       cost_price: product.cost_price,
-      mrp: product.mrp,
+      SL_MRP: product.SL_MRP ?? 0,
+      mrp: product.mrp ?? 0,
       selling_price: product.selling_price,
 
       gst_percent: product.gst_percent,
@@ -491,6 +494,7 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
       min_qty: 0,
       max_qty: 0,
       cost_price: 0,
+      SL_MRP: 0,
       mrp: 0,
       selling_price: 0,
       gst_percent: 0,
@@ -715,7 +719,8 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
       'Stock Qty',
       'Cost Price',
       'Selling Price',
-      'MRP',
+      'SL MRP',
+      'RL MRP',
       'GST %',
       'HSN Code',
       'Sale Item',
@@ -742,7 +747,8 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
         p.current_stock ?? 0,
         p.cost_price,
         p.selling_price,
-        p.mrp,
+        p.SL_MRP ?? 0,
+        p.mrp ?? 0,
         p.gst_percent,
         p.hsn_code,
         p.sale_item,
@@ -771,7 +777,7 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
   =================================================== */
   private readonly reportHeaders = [
     'Code', 'Name', 'Regional Name', 'Category', 'Supplier', 'Unit',
-    'Min Qty', 'Max Qty', 'Stock Qty', 'Cost', 'Selling', 'MRP', 'GST %',
+    'Min Qty', 'Max Qty', 'Stock Qty', 'Cost', 'Selling', 'SL MRP', 'RL MRP', 'GST %',
     'HSN', 'Sale Item', 'Authors', 'Publishers', 'Status', 'Created By',
   ];
 
@@ -788,7 +794,8 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
       p.current_stock ?? 0,
       p.cost_price,
       p.selling_price,
-      p.mrp,
+      p.SL_MRP ?? 0,
+      p.mrp ?? 0,
       p.gst_percent,
       p.hsn_code || '',
       p.sale_item === 'Y' ? 'Yes' : 'No',
@@ -857,6 +864,7 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
     return (
       !!this.f['cost_price'].touched ||
       !!this.f['selling_price'].touched ||
+      !!this.f['SL_MRP'].touched ||
       !!this.f['mrp'].touched
     );
   }
@@ -868,21 +876,19 @@ export class ProductmasterComponent implements OnInit, AfterViewInit, OnDestroy 
     group: AbstractControl
   ): ValidationErrors | null {
     const cost = Number(group.get('cost_price')?.value || 0);
-    const mrp = Number(group.get('mrp')?.value || 0);
+    const retailMrp = Number(group.get('mrp')?.value || 0);
     const selling = Number(group.get('selling_price')?.value || 0);
 
     const errors: any = {};
 
-    // Cost Price < Selling Price < MRP (strict), checked pairwise so every
-    // field shows its own reason rather than relying on one combined check.
-    if (!(cost < selling)) {
-      errors.costNotLessThanSelling = true;
+    if (cost > selling) {
+      errors.costGreaterThanSelling = true;
     }
-    if (!(cost < mrp)) {
-      errors.costNotLessThanMrp = true;
+    if (cost > retailMrp) {
+      errors.costGreaterThanRetailMrp = true;
     }
-    if (!(selling < mrp)) {
-      errors.sellingNotLessThanMrp = true;
+    if (selling > retailMrp) {
+      errors.sellingExceedsRetailMrp = true;
     }
 
     return Object.keys(errors).length ? errors : null;
