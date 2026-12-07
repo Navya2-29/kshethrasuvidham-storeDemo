@@ -1,7 +1,8 @@
 .receipt {
   width: 280px;
-  font-family: monospace;
-  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  font-size: 8px;
+  line-height: 1.2;
   color: #000;
 }
 
@@ -10,15 +11,15 @@
 }
 
 .logo {
-  width: 60px;
-  height: 60px;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
 }
 
 hr {
   border: none;
   border-top: 1px dashed #000;
-  margin: 5px 0;
+  margin: 4px 0;
 }
 
 .items {
@@ -26,16 +27,28 @@ hr {
   border-collapse: collapse;
 }
 
-.items th, .items td {
+.items th,
+.items td {
   text-align: left;
-  font-size: 11px;
+  font-size: 8px;
+  padding: 1px 0;
 }
 
-.items th.text-right, .items td.text-right {
+.address {
+  font-size: 5px;
+  font-family: 'Courier New', monospace;
+  text-transform: capitalize;
+  text-wrap: normal;
+  color: #000;
+}
+
+.items th.text-right,
+.items td.text-right {
   text-align: right;
 }
 
-.items th.text-center, .items td.text-center {
+.items th.text-center,
+.items td.text-center {
   text-align: center;
 }
 
@@ -45,5 +58,20 @@ hr {
 
 .totals {
   text-align: right;
-  line-height: 1.4;
+  line-height: 1.2;
+  font-size: 8px;
+}
+
+.totals h3 {
+  font-size: 11px;
+  margin: 2px 0;
+}
+
+h3 {
+  font-size: 10.5px;
+  margin: 2px 0;
+}
+
+.pay-info {
+  font-size: 8px;
 }

@@ -592,7 +592,10 @@ showReceipt = false;
       next: (res:any) => {
 
         // 1. store bill
-      this.receiptData = res.data;
+      this.receiptData = {
+        ...(res.data || {}),
+        printed_at: new Date(),
+      };
 
       // 2. show receipt component
       this.showReceipt = true;

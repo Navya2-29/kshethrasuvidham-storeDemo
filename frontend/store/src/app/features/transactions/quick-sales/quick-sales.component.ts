@@ -1529,6 +1529,7 @@ export class QuickSalesComponent implements OnInit, OnDestroy {
         this.isSaving = false;
         this.receiptData = {
           ...(res.data || {}),
+          printed_at: new Date(),
           payment_mode: res.data?.payment_mode || paymentSummary,
           payments: res.data?.payments?.length ? res.data.payments : finalPayments,
         };

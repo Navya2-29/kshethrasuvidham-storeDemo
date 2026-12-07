@@ -3,12 +3,12 @@
   <!-- ================= HEADER ================= -->
   <div class="text-center">
 
-    <img *ngIf="settings?.logo"
+    <!-- <img *ngIf="settings?.logo"
          [src]="settings.logo"
-         class="logo" />
+         class="logo" /> -->
 
     <h3>{{ settings?.client_name }}</h3>
-    <div>{{ settings?.address }}</div>
+    <div class="address">{{ settings?.address }}</div>
     <div>Ph: {{ settings?.phone }}</div>
 
   </div>
@@ -18,10 +18,10 @@
   <!-- ================= BILL INFO ================= -->
   <div>
     <div>Invoice: {{ bill?.invoice_no || bill?.header?.invoice_no }}</div>
-    <div>Date: {{ (bill?.receipt_date || bill?.header?.receipt_date) | date:'short' }}</div>
-    <div>Customer: {{ bill?.customer_name || bill?.header?.customer_name || '-' }}</div>
-    <div>Mobile: {{ bill?.customer_mobile || bill?.header?.customer_mobile || '-' }}</div>
-    <div>Payment: <b>{{ paymentDisplayText }}</b></div>
+    <div>Date: {{ formattedDateTime }}</div>
+    <!-- <div>Customer: {{ bill?.customer_name || bill?.header?.customer_name || '-' }}</div> -->
+    <!-- <div>Mobile: {{ bill?.customer_mobile || bill?.header?.customer_mobile || '-' }}</div> -->
+    <!-- <div>Payment: <b>{{ paymentDisplayText }}</b></div> -->
   </div>
 
   <hr />

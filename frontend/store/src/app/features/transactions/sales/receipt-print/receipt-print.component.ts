@@ -24,7 +24,7 @@ export class ReceiptPrintComponent implements OnInit {
   constructor(
     private settingStore: SettingstoreService,
     private settingService: SettingService,
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.settingStore.settings$.subscribe((res) => {
@@ -77,6 +77,65 @@ export class ReceiptPrintComponent implements OnInit {
     return formatCompactPaymentAmount(value);
   }
 
+  get formattedDateTime(): string {
+    const now = new Date();
+    const rawDate =
+      this.bill?.receipt_date ||
+      this.bill?.header?.receipt_date ||
+      this.bill?.created_at ||
+      this.bill?.header?.created_at;
+
+    let dateStr = '';
+    if (typeof rawDate === 'string') {
+      const m = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        dateStr = `${m[3]}-${m[2]}-${m[1]}`;
+      }
+    }
+    if (!dateStr && rawDate) {
+      const parsed = new Date(rawDate);
+      if (!isNaN(parsed.getTime())) {
+        const d = String(parsed.getDate()).padStart(2, '0');
+        const mo = String(parsed.getMonth() + 1).padStart(2, '0');
+        dateStr = `${d}-${mo}-${parsed.getFullYear()}`;
+      }
+    }
+    if (!dateStr) {
+      const d = String(now.getDate()).padStart(2, '0');
+      const mo = String(now.getMonth() + 1).padStart(2, '0');
+      dateStr = `${d}-${mo}-${now.getFullYear()}`;
+    }
+
+    const format12h = (h24: number, min: number) => {
+      const ampm = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 || 12;
+      return `${String(h12).padStart(2, '0')}:${String(min).padStart(2, '0')} ${ampm}`;
+    };
+
+    let timeStr = '';
+    const printedAt = this.bill?.printed_at;
+    if (printedAt instanceof Date && !isNaN(printedAt.getTime())) {
+      timeStr = format12h(printedAt.getHours(), printedAt.getMinutes());
+    } else {
+      const rawCreated = this.bill?.created_at || this.bill?.header?.created_at;
+      if (typeof rawCreated === 'string') {
+        // MSSQL datetime/GETDATE() is returned in server local time with a trailing Z
+        const tMatch = rawCreated.match(/T(\d{2}):(\d{2})/);
+        if (tMatch) {
+          timeStr = format12h(parseInt(tMatch[1], 10), parseInt(tMatch[2], 10));
+        }
+      } else if (rawCreated instanceof Date && !isNaN(rawCreated.getTime())) {
+        timeStr = format12h(rawCreated.getHours(), rawCreated.getMinutes());
+      }
+    }
+
+    if (!timeStr) {
+      timeStr = format12h(now.getHours(), now.getMinutes());
+    }
+
+    return `${dateStr}, ${timeStr}`;
+  }
+
   print(): void {
     const content = document.getElementById('thermal-receipt');
 
@@ -97,22 +156,24 @@ export class ReceiptPrintComponent implements OnInit {
             @page { size: 80mm auto; margin: 0; }
             body {
               font-family: 'Courier New', monospace;
-              font-size: 12px;
+              font-size: 8px;
+              line-height: 1.2;
               margin: 0;
-              padding: 5px;
+              padding: 3px;
             }
-            .receipt { width: 280px; color: #000; }
+            .receipt { width: 280px; color: #000; font-size: 8px; }
             .text-center { text-align: center; }
             .text-right { text-align: right; }
-            .logo { width: 65px; height: 65px; object-fit: contain; display: block; margin: 0 auto 5px auto; }
-            hr { border: none; border-top: 1px dashed #000; margin: 5px 0; }
+            .logo { width: 48px; height: 48px; object-fit: contain; display: block; margin: 0 auto 3px auto; }
+            hr { border: none; border-top: 1px dashed #000; margin: 4px 0; }
             .items { width: 100%; border-collapse: collapse; }
-            .items th, .items td { text-align: left; font-size: 11px; padding: 2px 0; }
+            .items th, .items td { text-align: left; font-size: 8px; padding: 1px 0; }
             .items th.text-right, .items td.text-right { text-align: right; }
             .items th.text-center, .items td.text-center { text-align: center; }
-            .totals { text-align: right; margin-top: 4px; line-height: 1.4; }
-            .pay-info { margin: 3px 0; font-size: 11.5px; }
-            h3 { margin: 4px 0; }
+            .totals { text-align: right; margin-top: 3px; line-height: 1.2; font-size: 8px; }
+            .totals h3 { font-size: 11px; margin: 2px 0; }
+            .pay-info { margin: 1.5px 0; font-size: 8px; }
+            h3 { font-size: 10.5px; margin: 2px 0; }
           </style>
         </head>
         <body>
