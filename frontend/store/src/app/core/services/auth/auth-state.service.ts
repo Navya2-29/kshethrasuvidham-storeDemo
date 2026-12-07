@@ -40,12 +40,21 @@ export class AuthStateService {
     computed(() => roles.includes(this.role() || ''));
 
   hasPrivilege(featureKey?: string, action: PrivilegeAction = 'view'): boolean {
-    const currentRole = this.role();
-    if (currentRole === 'SUPER_ADMIN' || !featureKey) return true;
+    const normalizedRole = String(this.role() || '')
+      .toUpperCase()
+      .replace(/[\s_-]+/g, '');
+    if (normalizedRole === 'SUPERADMIN' || !featureKey) return true;
 
     const savedPrivileges = this._user()?.privileges as PrivilegeMap | undefined;
-    if (currentRole === 'ADMIN' && (!savedPrivileges || Object.keys(savedPrivileges).length === 0)) {
-      return true;
+    if (normalizedRole === 'ADMIN') {
+      const hasAnyEnabled =
+        !!savedPrivileges &&
+        Object.values(savedPrivileges).some(
+          (p) => !!(p?.view || p?.add || p?.edit || p?.delete),
+        );
+      if (!hasAnyEnabled) {
+        return true;
+      }
     }
 
     return !!savedPrivileges?.[featureKey]?.[action];

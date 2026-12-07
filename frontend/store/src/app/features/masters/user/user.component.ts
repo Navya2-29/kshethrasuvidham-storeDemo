@@ -34,6 +34,7 @@ const DEFAULT_PRIVILEGE_FEATURES = [
   { key: 'report_sales', label: 'Sales Report', group: 'Reports', actions: ['view'] },
   { key: 'report_sales_bill', label: 'Sales Bill Register', group: 'Reports', actions: ['view'] },
   { key: 'report_item_sales', label: 'Item-Wise Sales Report', group: 'Reports', actions: ['view'] },
+  { key: 'report_user_sales', label: 'Userwise Report', group: 'Reports', actions: ['view'] },
   { key: 'report_purchase', label: 'Purchase Report', group: 'Reports', actions: ['view'] },
   { key: 'report_purchase_bill', label: 'Purchase Bill Register', group: 'Reports', actions: ['view'] },
   { key: 'report_purchase_return', label: 'Purchase Return Report', group: 'Reports', actions: ['view'] },
@@ -97,9 +98,11 @@ export class UserComponent implements OnInit {
   }
 
   get isPrivilegeRequired(): boolean {
+    const normalizedRole = this.selectedRoleName.replace(/[\s_-]+/g, '');
     return (
       this.isAdminOrSuperAdmin &&
-      this.selectedRoleName !== 'SUPER_ADMIN'
+      normalizedRole !== 'SUPERADMIN' &&
+      normalizedRole !== 'ADMIN'
     );
   }
 
@@ -162,9 +165,6 @@ export class UserComponent implements OnInit {
       this.form.get('role_id')?.valueChanges
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe(() => {
-          if (!this.editMode && this.selectedRoleName === 'ADMIN') {
-            this.grantAllPrivileges();
-          }
           this.cdr.markForCheck();
         });
     }

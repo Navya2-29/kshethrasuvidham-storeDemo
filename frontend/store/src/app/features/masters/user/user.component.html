@@ -80,6 +80,9 @@
         <p class="priv-sub-note">
           Configure <strong>View / Add / Edit / Delete</strong> permissions. Saved automatically when you click
           <strong>{{ editMode ? 'Update' : 'Save' }}</strong> in the user form above.
+          <ng-container *ngIf="selectedRoleName === 'ADMIN'">
+            <br /><strong>Admin note:</strong> Leaving all privileges unselected grants full system access.
+          </ng-container>
         </p>
         <p class="priv-required-banner" *ngIf="isPrivilegeMissing">
           Select at least one privilege (View / Add / Edit / Delete) to enable saving this user.

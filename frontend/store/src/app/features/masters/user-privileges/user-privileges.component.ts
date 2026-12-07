@@ -196,6 +196,17 @@ export class UserPrivilegesComponent implements OnInit, OnDestroy {
   savePrivileges(): void {
     if (!this.selectedUserId || this.saving) return;
 
+    const normalizedRole = String(this.selectedUserRole || '')
+      .toUpperCase()
+      .replace(/[\s_-]+/g, '');
+    const hasAnyEnabled = this.features.some(
+      (f) => f.can_view || f.can_add || f.can_edit || f.can_delete,
+    );
+    if (normalizedRole !== 'ADMIN' && normalizedRole !== 'SUPERADMIN' && !hasAnyEnabled) {
+      this.snackbar.error('Please select at least one privilege for this user');
+      return;
+    }
+
     this.saving = true;
     const payload = this.features.map((f) => ({
       feature_key: f.key,

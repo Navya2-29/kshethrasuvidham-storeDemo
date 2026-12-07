@@ -1,0 +1,143 @@
+<div class="report-wrapper">
+
+  <!-- ================= TOP HEADER & FILTERS ================= -->
+  <div class="report-top-bar">
+    <div class="top-bar-left">
+      <h2 class="page-title">Userwise Report</h2>
+      <span class="record-count" *ngIf="!loading">{{ userGroups.length }} {{ userGroups.length === 1 ? 'user' : 'users' }}</span>
+    </div>
+
+    <div class="top-bar-right">
+      <div class="filter-group">
+        <div class="filter-field">
+          <label>From</label>
+          <input type="date" [(ngModel)]="fromDate" />
+        </div>
+        <div class="filter-field">
+          <label>To</label>
+          <input type="date" [(ngModel)]="toDate" />
+        </div>
+        <div class="filter-field">
+          <label>User</label>
+          <select [(ngModel)]="selectedUser" (change)="applyFilter()">
+            <option value="">All Users</option>
+            <option *ngFor="let u of userList" [value]="u">{{ u }}</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label>Item</label>
+          <select [(ngModel)]="selectedProduct" (change)="applyFilter()">
+            <option value="">All Items</option>
+            <option *ngFor="let item of productList" [value]="item">{{ item }}</option>
+          </select>
+        </div>
+        <button type="button" class="btn-filter" (click)="fetchReport()">Filter</button>
+        <button type="button" class="btn-reset" (click)="resetFilter()" title="Reset filters">Reset</button>
+      </div>
+
+      <div class="action-btn-group">
+        <button type="button" class="btn-export" (click)="exportExcel()" title="Export Excel">Excel</button>
+        <button type="button" class="btn-print" (click)="printReport()" title="Print Report">Print</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LOADING SPINNER ================= -->
+  <div class="loading-box" *ngIf="loading">
+    <div class="spinner"></div>
+    <span>Loading userwise report...</span>
+  </div>
+
+  <!-- ================= USER SECTIONS ================= -->
+  <ng-container *ngIf="!loading">
+    <div class="user-card" *ngFor="let group of userGroups">
+      <div class="user-card-header">
+        <div class="user-heading">
+          <span class="user-label">User:</span>
+          <span class="user-name">{{ group.username }}</span>
+        </div>
+        <div class="user-header-meta">
+          <span>{{ group.rows.length }} {{ group.rows.length === 1 ? 'product' : 'products' }}</span>
+          <span class="meta-divider">|</span>
+          <span>Qty: <strong>{{ group.totalQty }}</strong></span>
+          <span class="meta-divider">|</span>
+          <span>Total: <strong>₹{{ group.totalAmount | number:'1.2-2' }}</strong></span>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="minimal-table">
+          <thead>
+            <tr>
+              <th rowspan="2" class="text-center col-sl">Sl</th>
+              <th rowspan="2">Product Name</th>
+              <th rowspan="2" class="text-right col-qty">Total Sales Qty</th>
+              <th colspan="2" class="text-center pay-group-th">Payment Mode Total</th>
+              <th rowspan="2" class="text-right col-amt">Total Amount</th>
+            </tr>
+            <tr class="pay-sub-row">
+              <th class="text-right pay-sub-th">Cash Total</th>
+              <th class="text-right pay-sub-th">UPI Total</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr *ngFor="let row of group.rows; let idx = index">
+              <td class="text-center col-sl">{{ idx + 1 }}</td>
+              <td><span class="product-name">{{ row.productName }}</span></td>
+              <td class="text-right qty-text">{{ row.totalQty }}</td>
+              <td class="text-right pay-val" [class.has-val]="row.cashTotal > 0">
+                ₹{{ row.cashTotal | number:'1.2-2' }}
+              </td>
+              <td class="text-right pay-val" [class.has-val]="row.upiTotal > 0">
+                ₹{{ row.upiTotal | number:'1.2-2' }}
+              </td>
+              <td class="text-right amount-text">
+                ₹{{ row.totalAmount | number:'1.2-2' }}
+              </td>
+            </tr>
+          </tbody>
+
+          <tfoot>
+            <tr class="user-total-row">
+              <td colspan="2"><strong>{{ group.username }} Total</strong></td>
+              <td class="text-right user-total-val">{{ group.totalQty }}</td>
+              <td class="text-right user-total-val">₹{{ group.cashTotal | number:'1.2-2' }}</td>
+              <td class="text-right user-total-val">₹{{ group.upiTotal | number:'1.2-2' }}</td>
+              <td class="text-right user-total-val total-highlight">₹{{ group.totalAmount | number:'1.2-2' }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- EMPTY STATE -->
+    <div class="empty-card" *ngIf="!userGroups.length">
+      No userwise sales records found for the selected filters.
+    </div>
+
+    <!-- ================= GRAND TOTAL FOOTER ================= -->
+    <div class="grand-total-card" *ngIf="userGroups.length">
+      <div class="grand-total-title">Grand Total (All Users)</div>
+      <div class="grand-total-metrics">
+        <div class="grand-metric-box">
+          <span class="metric-label">Total Product Qty</span>
+          <span class="metric-value">{{ grandTotalQty }}</span>
+        </div>
+        <div class="grand-metric-box metric-cash">
+          <span class="metric-label">Cash Total</span>
+          <span class="metric-value">₹{{ grandTotalCash | number:'1.2-2' }}</span>
+        </div>
+        <div class="grand-metric-box metric-upi">
+          <span class="metric-label">UPI Total</span>
+          <span class="metric-value">₹{{ grandTotalUpi | number:'1.2-2' }}</span>
+        </div>
+        <div class="grand-metric-box metric-net">
+          <span class="metric-label">Grand Total Amount</span>
+          <span class="metric-value">₹{{ grandTotalAmount | number:'1.2-2' }}</span>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+</div>

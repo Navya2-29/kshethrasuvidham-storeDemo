@@ -323,6 +323,12 @@ export class MasterService {
     });
   }
 
+  getUserWiseSalesReport(filter?: any): Observable<any> {
+    return this.http.post<any>(`${this.API}/report/userwisesalesreport`, filter || {}, {
+      headers: { 'skip-error-notification': 'true' },
+    });
+  }
+
   getProductWisePurchaseReport(data: any): Observable<any> {
     return this.http.post<any>(
       `${this.API}/report/productwisepurchasereport`,

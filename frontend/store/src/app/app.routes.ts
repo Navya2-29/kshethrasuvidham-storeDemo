@@ -291,6 +291,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'report/user-wise-sales',
+        canActivate: [roleGuard],
+        data: { privileges: ['report_user_sales', 'report_item_sales', 'report_sales'] },
+        loadComponent: () =>
+          import('./features/reports/userwise-sales-report/userwise-sales-report.component').then(
+            (m) => m.UserwiseSalesReportComponent
+          ),
+      },
+      {
         path: 'report/sales/item-wise',
         redirectTo: 'report/item-wise-sales',
         pathMatch: 'full',

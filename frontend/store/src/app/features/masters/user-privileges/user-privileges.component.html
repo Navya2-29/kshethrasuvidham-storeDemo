@@ -42,6 +42,9 @@
     <div class="priv-hint" *ngIf="selectedUserId">
       Turning <strong>View</strong> OFF hides the screen from the user's sidebar menu and blocks direct URL/API access.
       Enabling <strong>Add</strong>, <strong>Edit</strong>, or <strong>Delete</strong> automatically enables <strong>View</strong>.
+      <ng-container *ngIf="selectedUserRole === 'ADMIN'">
+        For <strong>ADMIN</strong>, leaving all privileges unselected grants full access to everything in the system.
+      </ng-container>
     </div>
 
     <div class="loading-box" *ngIf="loadingUsers || loadingPrivileges">

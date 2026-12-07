@@ -30,6 +30,7 @@ export const roleGuard: CanActivateFn = (route, state) => {
 
   const allowedRoles = route.data?.['roles'] as string[] | undefined;
   const privilegeKey = route.data?.['privilege'] as string | undefined;
+  const privilegeKeys = route.data?.['privileges'] as string[] | undefined;
   const currentRole = auth.role() || '';
 
   if (allowedRoles?.length) {
@@ -41,7 +42,15 @@ export const roleGuard: CanActivateFn = (route, state) => {
     }
   }
 
-  if (privilegeKey && !auth.hasPrivilege(privilegeKey, 'view')) {
+  if (privilegeKeys?.length) {
+    const anyAllowed = privilegeKeys.some((k) => auth.hasPrivilege(k, 'view'));
+    if (!anyAllowed) {
+      if (state.url !== '/dashboard') {
+        snackbar.error('You do not have permission to access this page.');
+      }
+      return redirectFallback(auth, router, state.url);
+    }
+  } else if (privilegeKey && !auth.hasPrivilege(privilegeKey, 'view')) {
     if (state.url !== '/dashboard') {
       snackbar.error('You do not have permission to access this page.');
     }

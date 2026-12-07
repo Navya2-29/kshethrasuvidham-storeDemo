@@ -15,6 +15,7 @@ export interface MenuItem {
   bookstoreOnly?: boolean;
   multiDepartmentOnly?: boolean;
   privilegeKey?: string;
+  privilegeKeys?: string[];
   adminOnly?: boolean;
 }
 
@@ -74,6 +75,7 @@ export class SidebarComponent {
         { label: 'Sales Report', route: '/report/sales', privilegeKey: 'report_sales' },
         { label: 'Sales Bill Register', route: '/report/sales-bill-report', privilegeKey: 'report_sales_bill' },
         { label: 'Item-Wise Sales Report', route: '/report/item-wise-sales', privilegeKey: 'report_item_sales' },
+        { label: 'Userwise Report', route: '/report/user-wise-sales', privilegeKeys: ['report_user_sales', 'report_item_sales', 'report_sales'] },
         { label: 'Purchase Report', route: '/report/purchase', privilegeKey: 'report_purchase' },
         { label: 'Purchase Bill Register', route: '/report/purchase-bill-report', privilegeKey: 'report_purchase_bill' },
         { label: 'Purchase Return Report', route: '/report/purchase-return', privilegeKey: 'report_purchase_return' },
@@ -88,6 +90,9 @@ export class SidebarComponent {
     if (item.bookstoreOnly && !this.isBookstore()) return false;
     if (item.multiDepartmentOnly && !this.storeContext.isMultiDepartment()) return false;
     if (item.adminOnly && !this.authState.isAdminOrSuperAdmin()) return false;
+    if (item.privilegeKeys?.length) {
+      return item.privilegeKeys.some((k) => this.authState.hasPrivilege(k, 'view'));
+    }
     if (item.privilegeKey && !this.authState.hasPrivilege(item.privilegeKey, 'view')) return false;
     return true;
   }
