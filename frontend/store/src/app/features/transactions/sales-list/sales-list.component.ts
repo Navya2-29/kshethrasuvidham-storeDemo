@@ -426,6 +426,7 @@ export class SalesListComponent implements OnInit, OnDestroy {
         getDisplayPaymentMode({ ...sale, payments: resolvedPayments });
 
       this.receiptData = {
+        isDuplicate: true,
         // Flat properties expected by ReceiptPrintComponent
         invoice_no: sale.invoice_no,
         receipt_date: sale.receipt_date,

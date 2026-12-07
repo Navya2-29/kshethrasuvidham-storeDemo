@@ -70,6 +70,7 @@
     {{ settings?.notification }}
     <br />
     Thank You 🙏 Visit Again
+    <div *ngIf="isDuplicateReceipt" class="duplicate-label">(Duplicate)</div>
   </div>
 
 </div>

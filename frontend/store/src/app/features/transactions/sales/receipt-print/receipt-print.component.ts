@@ -18,6 +18,7 @@ import {
 })
 export class ReceiptPrintComponent implements OnInit {
   @Input() bill: any;
+  @Input() isDuplicate = false;
 
   settings: any;
 
@@ -75,6 +76,10 @@ export class ReceiptPrintComponent implements OnInit {
 
   formatAmt(value: number): string {
     return formatCompactPaymentAmount(value);
+  }
+
+  get isDuplicateReceipt(): boolean {
+    return Boolean(this.isDuplicate || this.bill?.isDuplicate || this.bill?.is_duplicate);
   }
 
   get formattedDateTime(): string {
@@ -173,6 +178,7 @@ export class ReceiptPrintComponent implements OnInit {
             .totals { text-align: right; margin-top: 3px; line-height: 1.2; font-size: 8px; }
             .totals h3 { font-size: 11px; margin: 2px 0; }
             .pay-info { margin: 1.5px 0; font-size: 8px; }
+            .duplicate-label { margin-top: 3px; font-weight: bold; font-size: 8px; }
             h3 { font-size: 10.5px; margin: 2px 0; }
           </style>
         </head>

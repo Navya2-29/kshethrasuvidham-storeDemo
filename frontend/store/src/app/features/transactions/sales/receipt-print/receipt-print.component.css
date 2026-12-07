@@ -75,3 +75,9 @@ h3 {
 .pay-info {
   font-size: 8px;
 }
+
+.duplicate-label {
+  margin-top: 3px;
+  font-weight: bold;
+  font-size: 8px;
+}
